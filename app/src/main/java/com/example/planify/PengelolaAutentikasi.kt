@@ -1,4 +1,4 @@
-package com.example.planify
+﻿package com.example.planify
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.UserProfileChangeRequest

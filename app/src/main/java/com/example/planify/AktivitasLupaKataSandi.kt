@@ -1,5 +1,6 @@
-package com.example.planify
+﻿package com.example.planify
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
@@ -7,83 +8,86 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.planify.data.autentikasi.AuthRepository
+import com.example.planify.data.autentikasi.RecoveryResult
 import com.example.planify.databinding.AktivitasLupaKataSandiBinding
-import com.google.firebase.auth.FirebaseAuth
+import com.example.planify.inti.sesi.SessionManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
-/**
- * AktivitasLupaKataSandi mengelola halaman pemulihan sandi menggunakan Firebase Authentication sendPasswordResetEmail().
- */
+/** Meminta kode pemulihan melalui PHP API. */
 class AktivitasLupaKataSandi : AppCompatActivity() {
     private lateinit var binding: AktivitasLupaKataSandiBinding
-    private val auth: FirebaseAuth = FirebaseAuth.getInstance()
+    private lateinit var repository: AuthRepository
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         binding = AktivitasLupaKataSandiBinding.inflate(layoutInflater)
         setContentView(binding.root)
-
+        repository = AuthRepository(SessionManager(this))
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainLupaSandi) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
-
-        // Tombol Kembali
-        binding.tombolKembali.setOnClickListener {
-            finish()
-        }
-
-        // Tombol Kirim Kode / Tautan Reset
+        binding.tombolKembali.setOnClickListener { finish() }
         binding.tombolKirimKode.setOnClickListener {
-            val alamatEmail = binding.etEmailLupaSandi.text.toString().trim()
+            val email = binding.etEmailLupaSandi.text.toString().trim()
             binding.teksPesanLupaSandi.visibility = View.GONE
-
-            when {
-                alamatEmail.isEmpty() -> {
-                    tampilkanPesan("Email harus diisi", isError = true)
-                }
-                !android.util.Patterns.EMAIL_ADDRESS.matcher(alamatEmail).matches() -> {
-                    tampilkanPesan("Format email tidak valid", isError = true)
-                }
-                else -> {
-                    aturStatusMemuat(true)
-                    auth.sendPasswordResetEmail(alamatEmail)
-                        .addOnCompleteListener { task ->
-                            aturStatusMemuat(false)
-                            if (task.isSuccessful) {
-                                tampilkanPesan("Tautan reset kata sandi telah dikirim ke email Anda.", isError = false)
-                                Toast.makeText(this, "Email reset terkirim!", Toast.LENGTH_LONG).show()
-                                binding.root.postDelayed({
-                                    finish()
-                                }, 2000L)
-                            } else {
-                                tampilkanPesan(task.exception?.localizedMessage ?: "Gagal mengirim email reset. Silakan coba lagi.", isError = true)
-                            }
-                        }
-                }
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+                tampilkanPesan("Masukkan email yang valid.", true)
+            } else {
+                mintaOtp(email)
             }
         }
     }
 
-    private fun tampilkanPesan(pesan: String, isError: Boolean) {
-        binding.teksPesanLupaSandi.text = pesan
+    private fun mintaOtp(email: String) {
+        if (!binding.tombolKirimKode.isEnabled) return
+        aturLoading(true)
+        scope.launch {
+            when (val result = repository.requestPasswordReset(email)) {
+                is RecoveryResult.Success -> {
+                    val intent = Intent(this@AktivitasLupaKataSandi, AktivitasVerifikasiOtp::class.java)
+                        .putExtra(EXTRA_EMAIL, email)
+                        .putExtra(AktivitasVerifikasiOtp.EXTRA_DEVELOPMENT_OTP, result.value.developmentOtp)
+                    startActivity(intent)
+                    if (result.value.developmentOtp != null) {
+                        Toast.makeText(this@AktivitasLupaKataSandi, "OTP lokal: ${result.value.developmentOtp}", Toast.LENGTH_LONG).show()
+                    }
+                }
+                is RecoveryResult.HttpFailure -> tampilkanPesan(
+                    if (result.status == 429) "Terlalu banyak permintaan. Tunggu sebelum mencoba lagi."
+                    else "Permintaan pemulihan gagal (HTTP ${result.status}).", true
+                )
+                RecoveryResult.NetworkFailure -> tampilkanPesan("Tidak dapat terhubung ke server.", true)
+                RecoveryResult.InvalidResponse -> tampilkanPesan("Respons server tidak dapat diproses.", true)
+            }
+            aturLoading(false)
+        }
+    }
+
+    private fun tampilkanPesan(text: String, error: Boolean) {
+        binding.teksPesanLupaSandi.text = text
         binding.teksPesanLupaSandi.setTextColor(
-            if (isError) android.graphics.Color.parseColor("#DC2626")
+            if (error) android.graphics.Color.parseColor("#DC2626")
             else android.graphics.Color.parseColor("#16A34A")
         )
         binding.teksPesanLupaSandi.visibility = View.VISIBLE
     }
 
-    private fun aturStatusMemuat(sedangMemuat: Boolean) {
-        if (sedangMemuat) {
-            binding.tombolKirimKode.text = ""
-            binding.tombolKirimKode.isEnabled = false
-            binding.progressBarLupaSandi.visibility = View.VISIBLE
-        } else {
-            binding.tombolKirimKode.text = "Kirim Tautan Reset"
-            binding.tombolKirimKode.isEnabled = true
-            binding.progressBarLupaSandi.visibility = View.GONE
-        }
+    private fun aturLoading(loading: Boolean) {
+        binding.tombolKirimKode.isEnabled = !loading
+        binding.tombolKirimKode.text = if (loading) "Memproses..." else "Kirim Tautan Reset"
+        binding.progressBarLupaSandi.visibility = if (loading) View.VISIBLE else View.GONE
     }
+
+    override fun onDestroy() { scope.cancel(); super.onDestroy() }
+
+    companion object { const val EXTRA_EMAIL = "com.example.planify.RESET_EMAIL" }
 }

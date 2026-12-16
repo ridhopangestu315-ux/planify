@@ -1,4 +1,4 @@
-package com.example.planify
+﻿package com.example.planify
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize

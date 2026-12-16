@@ -1,4 +1,4 @@
-package com.example.planify
+﻿package com.example.planify
 
 import android.content.Intent
 import android.os.Bundle
@@ -77,9 +77,9 @@ class AktivitasKalender : AppCompatActivity() {
         val formatBulanTahun = SimpleDateFormat("MMMM yyyy", Locale("id", "ID"))
         binding.teksBulanTahun.text = formatBulanTahun.format(calendarAktif.time)
 
-        // Perbarui teks judul info tanggal (misal: "Kegiatan • 11 November")
+        // Perbarui teks judul info tanggal (misal: "Kegiatan â€¢ 11 November")
         val formatInfoTanggal = SimpleDateFormat("d MMMM", Locale("id", "ID"))
-        binding.teksJudulInfoTanggal.text = "Kegiatan • ${formatInfoTanggal.format(tanggalTerpilih.time)}"
+        binding.teksJudulInfoTanggal.text = "Kegiatan â€¢ ${formatInfoTanggal.format(tanggalTerpilih.time)}"
 
         // Hitung daftar sel tanggal untuk bulan aktif
         val daftarTanggal = buatDaftarTanggalBulanan(calendarAktif)

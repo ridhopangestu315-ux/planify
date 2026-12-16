@@ -1,4 +1,4 @@
-package com.example.planify
+﻿package com.example.planify
 
 /**
  * Model data untuk merepresentasikan entitas Catatan Planify.

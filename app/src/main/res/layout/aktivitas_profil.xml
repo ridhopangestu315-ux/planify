@@ -82,7 +82,8 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Username"
+                    android:id="@+id/profileName"
+                    android:text="Memuat profil…"
                     android:textColor="#172443"
                     android:textSize="18sp"
                     android:textStyle="bold" />
@@ -91,7 +92,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Mahasiswa Teknik Informatika"
+                    android:id="@+id/profileStatus"
+                    android:text=""
                     android:textColor="#64748B"
                     android:textSize="13sp" />
 
@@ -99,7 +101,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="✉  username@email.com"
+                    android:id="@+id/profileEmail"
+                    android:text=""
                     android:textColor="#64748B"
                     android:textSize="13sp" />
             </LinearLayout>

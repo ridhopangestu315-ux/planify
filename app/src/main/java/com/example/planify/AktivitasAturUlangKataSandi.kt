@@ -1,5 +1,6 @@
-package com.example.planify
+﻿package com.example.planify
 
+import android.content.Intent
 import android.os.Bundle
 import android.text.method.PasswordTransformationMethod
 import android.widget.Toast
@@ -7,13 +8,21 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.planify.data.autentikasi.AuthRepository
+import com.example.planify.data.autentikasi.RecoveryResult
 import com.example.planify.databinding.AktivitasAturUlangKataSandiBinding
+import com.example.planify.inti.sesi.SessionManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
-/**
- * AktivitasAturUlangKataSandi mengelola tampilan halaman Atur Ulang Kata Sandi Planify.
- */
+/** Mengubah password memakai token reset sekali pakai dari server. */
 class AktivitasAturUlangKataSandi : AppCompatActivity() {
     private lateinit var binding: AktivitasAturUlangKataSandiBinding
+    private lateinit var repository: AuthRepository
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var sandiBaruTerlihat = false
     private var konfirmasiSandiTerlihat = false
 
@@ -22,48 +31,64 @@ class AktivitasAturUlangKataSandi : AppCompatActivity() {
         enableEdgeToEdge()
         binding = AktivitasAturUlangKataSandiBinding.inflate(layoutInflater)
         setContentView(binding.root)
-
+        repository = AuthRepository(SessionManager(this))
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainAturUlangSandi) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
-
-        // Tombol Kembali
-        binding.tombolKembaliAturUlang.setOnClickListener {
-            finish()
-        }
-
-        // Toggle visibilitas sandi baru
+        binding.tombolKembaliAturUlang.setOnClickListener { finish() }
         binding.btnToggleSandiBaru.setOnClickListener {
             sandiBaruTerlihat = !sandiBaruTerlihat
-            if (sandiBaruTerlihat) {
-                binding.etKataSandiBaru.transformationMethod = null
-                binding.btnToggleSandiBaru.setImageResource(R.drawable.ic_visibility)
-            } else {
-                binding.etKataSandiBaru.transformationMethod = PasswordTransformationMethod.getInstance()
-                binding.btnToggleSandiBaru.setImageResource(R.drawable.ic_visibility_off)
-            }
+            binding.etKataSandiBaru.transformationMethod =
+                if (sandiBaruTerlihat) null else PasswordTransformationMethod.getInstance()
             binding.etKataSandiBaru.setSelection(binding.etKataSandiBaru.text.length)
         }
-
-        // Toggle visibilitas konfirmasi sandi
         binding.btnToggleKonfirmasiSandi.setOnClickListener {
             konfirmasiSandiTerlihat = !konfirmasiSandiTerlihat
-            if (konfirmasiSandiTerlihat) {
-                binding.etKonfirmasiSandi.transformationMethod = null
-                binding.btnToggleKonfirmasiSandi.setImageResource(R.drawable.ic_visibility)
-            } else {
-                binding.etKonfirmasiSandi.transformationMethod = PasswordTransformationMethod.getInstance()
-                binding.btnToggleKonfirmasiSandi.setImageResource(R.drawable.ic_visibility_off)
-            }
+            binding.etKonfirmasiSandi.transformationMethod =
+                if (konfirmasiSandiTerlihat) null else PasswordTransformationMethod.getInstance()
             binding.etKonfirmasiSandi.setSelection(binding.etKonfirmasiSandi.text.length)
         }
+        binding.tombolSimpanKataSandi.setOnClickListener { simpanPassword() }
+    }
 
-        // Tombol Simpan Kata Sandi
-        binding.tombolSimpanKataSandi.setOnClickListener {
-            Toast.makeText(this, "Kata sandi berhasil disimpan!", Toast.LENGTH_SHORT).show()
-            finish()
+    private fun simpanPassword() {
+        val password = binding.etKataSandiBaru.text.toString()
+        val confirmation = binding.etKonfirmasiSandi.text.toString()
+        val token = intent.getStringExtra(EXTRA_VERIFICATION_TOKEN).orEmpty()
+        when {
+            token.isBlank() -> tampilkanError("Token reset tidak tersedia. Minta OTP kembali.")
+            password.length < 8 -> tampilkanError("Password minimal 8 karakter.")
+            password.toByteArray(Charsets.UTF_8).size > 72 -> tampilkanError("Password terlalu panjang.")
+            password != confirmation -> tampilkanError("Konfirmasi password tidak cocok.")
+            else -> kirimReset(token, password)
         }
     }
+
+    private fun kirimReset(token: String, password: String) {
+        binding.tombolSimpanKataSandi.isEnabled = false
+        binding.tombolSimpanKataSandi.text = "Menyimpan..."
+        scope.launch {
+            when (val result = repository.resetPassword(token, password)) {
+                is RecoveryResult.Success -> {
+                    Toast.makeText(this@AktivitasAturUlangKataSandi, "Password berhasil diperbarui. Silakan login.", Toast.LENGTH_LONG).show()
+                    startActivity(Intent(this@AktivitasAturUlangKataSandi, AktivitasMasuk::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    })
+                    finish()
+                }
+                is RecoveryResult.HttpFailure -> tampilkanError("Reset gagal atau token kedaluwarsa (HTTP ${result.status}).")
+                RecoveryResult.NetworkFailure -> tampilkanError("Tidak dapat terhubung ke server.")
+                RecoveryResult.InvalidResponse -> tampilkanError("Respons server tidak dapat diproses.")
+            }
+            binding.tombolSimpanKataSandi.isEnabled = true
+            binding.tombolSimpanKataSandi.text = "Simpan Kata Sandi"
+        }
+    }
+
+    private fun tampilkanError(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    override fun onDestroy() { scope.cancel(); super.onDestroy() }
+
+    companion object { const val EXTRA_VERIFICATION_TOKEN = "com.example.planify.VERIFICATION_TOKEN" }
 }

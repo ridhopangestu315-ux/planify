@@ -1,4 +1,4 @@
-plugins {
+﻿plugins {
     alias(libs.plugins.android.application)
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.gms.google-services")
@@ -21,7 +21,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "PLANIFY_API_BASE_URL", "\"http://10.0.2.2/planify_api/\"")
+        }
         release {
+            // Backend produksi belum ditentukan; Retrofit gagal cepat jika dipakai pada build release.
+            buildConfigField("String", "PLANIFY_API_BASE_URL", "\"\"")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -31,6 +36,7 @@ android {
     buildFeatures {
         compose = true
         viewBinding = true
+        buildConfig = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -57,7 +63,13 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.material)
 
-    // Firebase
+    // Retrofit, Gson converter, dan OkHttp
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp)
+    debugImplementation(libs.okhttp.logging.interceptor)
+
+    // Firebase tetap tersedia selama migrasi bertahap
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
 

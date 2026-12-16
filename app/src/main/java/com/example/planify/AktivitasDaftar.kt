@@ -1,119 +1,141 @@
-package com.example.planify
+﻿package com.example.planify
 
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.text.method.PasswordTransformationMethod
 import android.view.View
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.planify.data.autentikasi.AuthRepository
+import com.example.planify.data.autentikasi.RegisterResult
 import com.example.planify.databinding.AktivitasDaftarBinding
+import com.example.planify.inti.sesi.SessionManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-/**
- * AktivitasDaftar mengelola halaman Pendaftaran Akun (Register) menggunakan XML Layout dan PengelolaAutentikasi.
- */
+/** Registrasi akun Planify melalui PHP REST API. */
 class AktivitasDaftar : AppCompatActivity() {
     private lateinit var binding: AktivitasDaftarBinding
-    private val pengelolaAutentikasi = PengelolaAutentikasi()
+    private lateinit var authRepository: AuthRepository
+    private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var sandiTerlihat = false
     private var konfirmasiSandiTerlihat = false
+    private var pendingRegistration: (() -> Unit)? = null
+    private val localNetworkPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val pending = pendingRegistration
+            pendingRegistration = null
+            binding.btnDaftar.isEnabled = true
+            if (granted) {
+                pending?.invoke()
+            } else if (pending != null) {
+                tampilkanPesanKesalahan(
+                    "Izin jaringan lokal diperlukan untuk terhubung ke server pengembangan."
+                )
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         binding = AktivitasDaftarBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        authRepository = AuthRepository(SessionManager(this))
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
 
-        // Toggle password visibility
         binding.btnTogglePasswordDaftar.setOnClickListener {
             sandiTerlihat = !sandiTerlihat
-            if (sandiTerlihat) {
-                binding.etPasswordDaftar.transformationMethod = null
-                binding.btnTogglePasswordDaftar.setImageResource(R.drawable.ic_visibility)
-            } else {
-                binding.etPasswordDaftar.transformationMethod = PasswordTransformationMethod.getInstance()
-                binding.btnTogglePasswordDaftar.setImageResource(R.drawable.ic_visibility_off)
-            }
+            binding.etPasswordDaftar.transformationMethod =
+                if (sandiTerlihat) null else PasswordTransformationMethod.getInstance()
+            binding.btnTogglePasswordDaftar.setImageResource(
+                if (sandiTerlihat) R.drawable.ic_visibility else R.drawable.ic_visibility_off
+            )
             binding.etPasswordDaftar.setSelection(binding.etPasswordDaftar.text.length)
         }
-
-        // Toggle confirm password visibility
         binding.btnToggleConfirmPasswordDaftar.setOnClickListener {
             konfirmasiSandiTerlihat = !konfirmasiSandiTerlihat
-            if (konfirmasiSandiTerlihat) {
-                binding.etConfirmPasswordDaftar.transformationMethod = null
-                binding.btnToggleConfirmPasswordDaftar.setImageResource(R.drawable.ic_visibility)
-            } else {
-                binding.etConfirmPasswordDaftar.transformationMethod = PasswordTransformationMethod.getInstance()
-                binding.btnToggleConfirmPasswordDaftar.setImageResource(R.drawable.ic_visibility_off)
-            }
+            binding.etConfirmPasswordDaftar.transformationMethod =
+                if (konfirmasiSandiTerlihat) null else PasswordTransformationMethod.getInstance()
+            binding.btnToggleConfirmPasswordDaftar.setImageResource(
+                if (konfirmasiSandiTerlihat) R.drawable.ic_visibility else R.drawable.ic_visibility_off
+            )
             binding.etConfirmPasswordDaftar.setSelection(binding.etConfirmPasswordDaftar.text.length)
         }
 
-        // Tombol Daftar
         binding.btnDaftar.setOnClickListener {
-            val namaLengkap = binding.etNamaLengkap.text.toString().trim()
-            val alamatEmail = binding.etEmailDaftar.text.toString().trim()
-            val kataSandi = binding.etPasswordDaftar.text.toString()
-            val konfirmasiKataSandi = binding.etConfirmPasswordDaftar.text.toString()
-
+            val nama = binding.etNamaLengkap.text.toString().trim()
+            val email = binding.etEmailDaftar.text.toString().trim()
+            val password = binding.etPasswordDaftar.text.toString()
+            val konfirmasi = binding.etConfirmPasswordDaftar.text.toString()
             binding.teksPesanKesalahanDaftar.visibility = View.GONE
             binding.teksPesanBerhasilDaftar.visibility = View.GONE
 
             when {
-                namaLengkap.isEmpty() -> {
-                    tampilkanPesanKesalahan("Nama lengkap tidak boleh kosong")
-                }
-                alamatEmail.isEmpty() -> {
-                    tampilkanPesanKesalahan("Email tidak boleh kosong")
-                }
-                !android.util.Patterns.EMAIL_ADDRESS.matcher(alamatEmail).matches() -> {
+                nama.isEmpty() -> tampilkanPesanKesalahan("Nama lengkap tidak boleh kosong")
+                email.isEmpty() -> tampilkanPesanKesalahan("Email tidak boleh kosong")
+                !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches() ->
                     tampilkanPesanKesalahan("Format email tidak valid")
-                }
-                kataSandi.length < 6 -> {
-                    tampilkanPesanKesalahan("Password minimal 6 karakter")
-                }
-                kataSandi != konfirmasiKataSandi -> {
-                    tampilkanPesanKesalahan("Password dan konfirmasi password tidak sama")
-                }
-                else -> {
-                    aturStatusMemuat(true)
-                    CoroutineScope(Dispatchers.IO).launch {
-                        val hasil = pengelolaAutentikasi.daftarkanPengguna(namaLengkap, alamatEmail, kataSandi)
-                        withContext(Dispatchers.Main) {
-                            aturStatusMemuat(false)
-                            if (hasil.isSuccess) {
-                                binding.teksPesanBerhasilDaftar.text = "Akun berhasil dibuat! Silakan masuk."
-                                binding.teksPesanBerhasilDaftar.visibility = View.VISIBLE
-                                Toast.makeText(this@AktivitasDaftar, "Registrasi Berhasil!", Toast.LENGTH_SHORT).show()
-
-                                // Kembali ke halaman Login setelah 1.5 detik
-                                binding.root.postDelayed({
-                                    finish()
-                                }, 1500L)
-                            } else {
-                                tampilkanPesanKesalahan(hasil.exceptionOrNull()?.localizedMessage ?: "Registrasi gagal. Silakan coba lagi.")
-                            }
-                        }
-                    }
-                }
+                password.length < 8 -> tampilkanPesanKesalahan("Password minimal 8 karakter")
+                password != konfirmasi -> tampilkanPesanKesalahan("Password dan konfirmasi password tidak sama")
+                else -> daftar(nama, email, password)
             }
         }
+        binding.tvMasukSekarang.setOnClickListener { finish() }
+    }
 
-        // Tombol kembali ke Login
-        binding.tvMasukSekarang.setOnClickListener {
-            finish()
+    private fun daftar(nama: String, email: String, password: String) {
+        if (!binding.btnDaftar.isEnabled) return
+        if (BuildConfig.DEBUG &&
+            Build.VERSION.SDK_INT >= 37 &&
+            ContextCompat.checkSelfPermission(
+                this,
+                "android.permission.ACCESS_LOCAL_NETWORK"
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingRegistration = { daftar(nama, email, password) }
+            binding.btnDaftar.isEnabled = false
+            localNetworkPermissionLauncher.launch("android.permission.ACCESS_LOCAL_NETWORK")
+            return
+        }
+        aturStatusMemuat(true)
+        activityScope.launch {
+            when (val result = authRepository.register(nama, email, password)) {
+                is RegisterResult.Success -> {
+                    binding.teksPesanBerhasilDaftar.text = "Akun berhasil dibuat."
+                    binding.teksPesanBerhasilDaftar.visibility = View.VISIBLE
+                    Toast.makeText(this@AktivitasDaftar, "Registrasi berhasil", Toast.LENGTH_SHORT).show()
+                    startActivity(Intent(this@AktivitasDaftar, AktivitasUtama::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    })
+                    finish()
+                }
+                is RegisterResult.HttpFailure -> tampilkanPesanKesalahan(
+                    when (result.code) {
+                        "email_exists" -> "Email sudah terdaftar."
+                        "validation_error" -> "Periksa kembali nama, email, dan password."
+                        else -> "Registrasi gagal (HTTP ${result.status}). Coba lagi."
+                    }
+                )
+                RegisterResult.NetworkFailure ->
+                    tampilkanPesanKesalahan("Tidak dapat terhubung ke server. Periksa koneksi.")
+                RegisterResult.InvalidResponse ->
+                    tampilkanPesanKesalahan("Respons server tidak dapat diproses.")
+            }
+            aturStatusMemuat(false)
         }
     }
 
@@ -122,15 +144,14 @@ class AktivitasDaftar : AppCompatActivity() {
         binding.teksPesanKesalahanDaftar.visibility = View.VISIBLE
     }
 
-    private fun aturStatusMemuat(sedangMemuat: Boolean) {
-        if (sedangMemuat) {
-            binding.btnDaftar.text = ""
-            binding.btnDaftar.isEnabled = false
-            binding.progressBarDaftar.visibility = View.VISIBLE
-        } else {
-            binding.btnDaftar.text = "Daftar"
-            binding.btnDaftar.isEnabled = true
-            binding.progressBarDaftar.visibility = View.GONE
-        }
+    private fun aturStatusMemuat(memuat: Boolean) {
+        binding.btnDaftar.isEnabled = !memuat
+        binding.btnDaftar.text = if (memuat) "" else "Daftar"
+        binding.progressBarDaftar.visibility = if (memuat) View.VISIBLE else View.GONE
+    }
+
+    override fun onDestroy() {
+        activityScope.cancel()
+        super.onDestroy()
     }
 }
