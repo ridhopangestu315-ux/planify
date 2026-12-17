@@ -39,7 +39,7 @@ sealed class ProfileResult {
 
 sealed class RecoveryResult<out T> {
     data class Success<T>(val value: T) : RecoveryResult<T>()
-    data class HttpFailure(val status: Int) : RecoveryResult<Nothing>()
+    data class HttpFailure(val status: Int, val code: String? = null) : RecoveryResult<Nothing>()
     data object NetworkFailure : RecoveryResult<Nothing>()
     data object InvalidResponse : RecoveryResult<Nothing>()
 }
@@ -48,6 +48,7 @@ sealed class SessionCheckResult {
     data class Authenticated(val user: UserResponse) : SessionCheckResult()
     data object Unauthorized : SessionCheckResult()
     data object Unavailable : SessionCheckResult()
+    data class ServerFailure(val status: Int) : SessionCheckResult()
     data object InvalidResponse : SessionCheckResult()
 }
 
@@ -106,7 +107,7 @@ class AuthRepository(private val sessionManager: SessionManager) {
             val response = api.getMe()
             when {
                 response.code() == 401 -> SessionCheckResult.Unauthorized
-                !response.isSuccessful -> SessionCheckResult.Unavailable
+                !response.isSuccessful -> SessionCheckResult.ServerFailure(response.code())
                 else -> response.body()?.data?.user?.let(SessionCheckResult::Authenticated)
                     ?: SessionCheckResult.InvalidResponse
             }
@@ -157,13 +158,21 @@ class AuthRepository(private val sessionManager: SessionManager) {
     } catch (_: IOException) { RecoveryResult.NetworkFailure }
       catch (_: Exception) { RecoveryResult.InvalidResponse }
 
-    suspend fun resetPassword(token: String, password: String): RecoveryResult<ResetPasswordData> = try {
-        val response = api.resetPassword(ResetPasswordRequest(token, password))
+    suspend fun resetPassword(token: String, password: String, confirmPassword: String): RecoveryResult<ResetPasswordData> = try {
+        val response = api.resetPassword(ResetPasswordRequest(token, password, confirmPassword))
         if (response.isSuccessful) response.body()?.data?.let {
             sessionManager.clearToken()
             RecoveryResult.Success(it)
         } ?: RecoveryResult.InvalidResponse
-        else RecoveryResult.HttpFailure(response.code())
+        else {
+            val code = response.errorBody()?.string()?.let { body ->
+                runCatching {
+                    com.google.gson.JsonParser.parseString(body).asJsonObject
+                        .getAsJsonObject("error")?.get("code")?.asString
+                }.getOrNull()
+            }
+            RecoveryResult.HttpFailure(response.code(), code)
+        }
     } catch (_: IOException) { RecoveryResult.NetworkFailure }
       catch (_: Exception) { RecoveryResult.InvalidResponse }
 

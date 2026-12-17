@@ -2,8 +2,8 @@
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.View
-import android.widget.EditText
+import android.os.CountDownTimer
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -26,6 +26,9 @@ class AktivitasVerifikasiOtp : AppCompatActivity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val email by lazy { intent.getStringExtra(AktivitasLupaKataSandi.EXTRA_EMAIL).orEmpty() }
     private val otpFields by lazy { listOf(binding.etOtp1, binding.etOtp2, binding.etOtp3, binding.etOtp4, binding.etOtp5, binding.etOtp6) }
+    private var resendCooldownTimer: CountDownTimer? = null
+    private var resendCooldownUntilElapsed = 0L
+    private var resendCooldownActive = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,11 +41,12 @@ class AktivitasVerifikasiOtp : AppCompatActivity() {
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
-        intent.getStringExtra(EXTRA_DEVELOPMENT_OTP)?.takeIf { it.length == 6 }?.let { code ->
-            otpFields.forEachIndexed { index, field -> field.setText(code[index].toString()) }
-        }
         binding.tombolKembaliOtp.setOnClickListener { finish() }
         binding.teksKirimUlang.setOnClickListener { kirimUlang() }
+        resendCooldownUntilElapsed = savedInstanceState?.getLong(STATE_RESEND_COOLDOWN_UNTIL)
+            ?.takeIf { it > 0L }
+            ?: (SystemClock.elapsedRealtime() + RESEND_COOLDOWN_MS)
+        mulaiCooldownKirimUlang(resendCooldownUntilElapsed)
         binding.tombolLanjutkan.isEnabled = true
         binding.tombolLanjutkan.setOnClickListener { verifikasi() }
     }
@@ -75,18 +79,21 @@ class AktivitasVerifikasiOtp : AppCompatActivity() {
     }
 
     private fun kirimUlang() {
-        if (email.isBlank()) return
+        if (email.isBlank() || resendCooldownActive) return
         setLoading(true)
+        mulaiCooldownKirimUlang(SystemClock.elapsedRealtime() + RESEND_COOLDOWN_MS)
         scope.launch {
             when (val result = repository.requestPasswordReset(email)) {
                 is RecoveryResult.Success -> {
                     otpFields.forEach { it.setText("") }
-                    result.value.developmentOtp?.let { code ->
-                        otpFields.forEachIndexed { index, field -> field.setText(code[index].toString()) }
-                        Toast.makeText(this@AktivitasVerifikasiOtp, "OTP lokal baru tersedia.", Toast.LENGTH_SHORT).show()
-                    } ?: Toast.makeText(this@AktivitasVerifikasiOtp, result.value.message, Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@AktivitasVerifikasiOtp, result.value.message, Toast.LENGTH_LONG).show()
                 }
-                is RecoveryResult.HttpFailure -> Toast.makeText(this@AktivitasVerifikasiOtp, "Belum dapat mengirim ulang (HTTP ${result.status}).", Toast.LENGTH_LONG).show()
+                is RecoveryResult.HttpFailure -> Toast.makeText(
+                    this@AktivitasVerifikasiOtp,
+                    if (result.status == 429) "Terlalu banyak permintaan. Tunggu sebelum mencoba lagi."
+                    else "Belum dapat mengirim ulang (HTTP ${result.status}).",
+                    Toast.LENGTH_LONG
+                ).show()
                 RecoveryResult.NetworkFailure -> Toast.makeText(this@AktivitasVerifikasiOtp, "Server tidak dapat dijangkau.", Toast.LENGTH_LONG).show()
                 RecoveryResult.InvalidResponse -> Toast.makeText(this@AktivitasVerifikasiOtp, "Respons server tidak valid.", Toast.LENGTH_LONG).show()
             }
@@ -94,13 +101,53 @@ class AktivitasVerifikasiOtp : AppCompatActivity() {
         }
     }
 
+    private fun mulaiCooldownKirimUlang(untilElapsed: Long) {
+        resendCooldownTimer?.cancel()
+        resendCooldownUntilElapsed = untilElapsed
+        val remaining = untilElapsed - SystemClock.elapsedRealtime()
+        if (remaining <= 0L) {
+            resendCooldownActive = false
+            binding.teksKirimUlang.text = "Kirim ulang kode"
+            binding.teksKirimUlang.isEnabled = true
+            return
+        }
+
+        resendCooldownActive = true
+        binding.teksKirimUlang.isEnabled = false
+        resendCooldownTimer = object : CountDownTimer(remaining, 1_000L) {
+            override fun onTick(millisUntilFinished: Long) {
+                val seconds = (millisUntilFinished + 999L) / 1_000L
+                binding.teksKirimUlang.text = "Kirim ulang kode (${seconds} dtk)"
+            }
+
+            override fun onFinish() {
+                resendCooldownActive = false
+                resendCooldownUntilElapsed = 0L
+                binding.teksKirimUlang.text = "Kirim ulang kode"
+                binding.teksKirimUlang.isEnabled = true
+            }
+        }.start()
+    }
+
     private fun setLoading(loading: Boolean) {
         binding.tombolLanjutkan.isEnabled = !loading
-        binding.teksKirimUlang.isEnabled = !loading
+        binding.teksKirimUlang.isEnabled = !loading && !resendCooldownActive
         binding.tombolLanjutkan.text = if (loading) "Memeriksa..." else "Lanjutkan"
     }
 
-    override fun onDestroy() { scope.cancel(); super.onDestroy() }
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putLong(STATE_RESEND_COOLDOWN_UNTIL, resendCooldownUntilElapsed)
+        super.onSaveInstanceState(outState)
+    }
 
-    companion object { const val EXTRA_DEVELOPMENT_OTP = "com.example.planify.DEVELOPMENT_OTP" }
+    override fun onDestroy() {
+        resendCooldownTimer?.cancel()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val RESEND_COOLDOWN_MS = 60_000L
+        private const val STATE_RESEND_COOLDOWN_UNTIL = "resend_cooldown_until_elapsed"
+    }
 }

@@ -3,7 +3,6 @@
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -70,17 +69,17 @@ class AktivitasLupaKataSandi : AppCompatActivity() {
         scope.launch {
             when (val result = repository.requestPasswordReset(email)) {
                 is RecoveryResult.Success -> {
-                    val intent = Intent(this@AktivitasLupaKataSandi, AktivitasVerifikasiOtp::class.java)
-                        .putExtra(EXTRA_EMAIL, email)
-                        .putExtra(AktivitasVerifikasiOtp.EXTRA_DEVELOPMENT_OTP, result.value.developmentOtp)
-                    startActivity(intent)
-                    if (result.value.developmentOtp != null) {
-                        Toast.makeText(this@AktivitasLupaKataSandi, "OTP lokal: ${result.value.developmentOtp}", Toast.LENGTH_LONG).show()
-                    }
+                    startActivity(
+                        Intent(this@AktivitasLupaKataSandi, AktivitasVerifikasiOtp::class.java)
+                            .putExtra(EXTRA_EMAIL, email)
+                    )
                 }
                 is RecoveryResult.HttpFailure -> tampilkanPesan(
-                    if (result.status == 429) "Terlalu banyak permintaan. Tunggu sebelum mencoba lagi."
-                    else "Permintaan pemulihan gagal (HTTP ${result.status}).", true
+                    when {
+                        result.status == 429 -> "Terlalu banyak permintaan. Tunggu sebelum mencoba lagi."
+                        result.status == 503 -> "Layanan email belum tersedia. Coba lagi nanti."
+                        else -> "Permintaan pemulihan gagal. Coba lagi nanti."
+                    }, true
                 )
                 RecoveryResult.NetworkFailure -> tampilkanPesan("Tidak dapat terhubung ke server.", true)
                 RecoveryResult.InvalidResponse -> tampilkanPesan("Respons server tidak dapat diproses.", true)

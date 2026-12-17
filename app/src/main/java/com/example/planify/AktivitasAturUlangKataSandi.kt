@@ -62,15 +62,15 @@ class AktivitasAturUlangKataSandi : AppCompatActivity() {
             password.length < 8 -> tampilkanError("Password minimal 8 karakter.")
             password.toByteArray(Charsets.UTF_8).size > 72 -> tampilkanError("Password terlalu panjang.")
             password != confirmation -> tampilkanError("Konfirmasi password tidak cocok.")
-            else -> kirimReset(token, password)
+            else -> kirimReset(token, password, confirmation)
         }
     }
 
-    private fun kirimReset(token: String, password: String) {
+    private fun kirimReset(token: String, password: String, confirmation: String) {
         binding.tombolSimpanKataSandi.isEnabled = false
         binding.tombolSimpanKataSandi.text = "Menyimpan..."
         scope.launch {
-            when (val result = repository.resetPassword(token, password)) {
+            when (val result = repository.resetPassword(token, password, confirmation)) {
                 is RecoveryResult.Success -> {
                     Toast.makeText(this@AktivitasAturUlangKataSandi, "Password berhasil diperbarui. Silakan login.", Toast.LENGTH_LONG).show()
                     startActivity(Intent(this@AktivitasAturUlangKataSandi, AktivitasMasuk::class.java).apply {
@@ -78,7 +78,13 @@ class AktivitasAturUlangKataSandi : AppCompatActivity() {
                     })
                     finish()
                 }
-                is RecoveryResult.HttpFailure -> tampilkanError("Reset gagal atau token kedaluwarsa (HTTP ${result.status}).")
+                is RecoveryResult.HttpFailure -> tampilkanError(
+                    when (result.code) {
+                        "validation_error" -> "Password baru atau konfirmasi password tidak valid."
+                        "reset_token_invalid" -> "Kode verifikasi kedaluwarsa. Minta OTP kembali."
+                        else -> "Reset password gagal. Coba lagi nanti."
+                    }
+                )
                 RecoveryResult.NetworkFailure -> tampilkanError("Tidak dapat terhubung ke server.")
                 RecoveryResult.InvalidResponse -> tampilkanError("Respons server tidak dapat diproses.")
             }

@@ -59,7 +59,8 @@ class AktivitasPembuka : AppCompatActivity() {
 
     private fun pulihkanSesi() {
         activityScope.launch {
-            when (authRepository.restoreSession()) {
+            val sessionResult = authRepository.restoreSession()
+            when (sessionResult) {
                 is SessionCheckResult.Authenticated -> {
                     startActivity(Intent(this@AktivitasPembuka, AktivitasUtama::class.java))
                     finish()
@@ -68,9 +69,17 @@ class AktivitasPembuka : AppCompatActivity() {
                     authRepository.clearSession()
                     bukaLogin()
                 }
-                SessionCheckResult.Unavailable, SessionCheckResult.InvalidResponse -> {
-                    // Pertahankan token untuk dicoba lagi saat jaringan kembali tersedia.
-                    bukaLogin("Sesi tersimpan belum dapat diverifikasi. Periksa koneksi lalu masuk kembali.")
+                SessionCheckResult.Unavailable -> {
+                    // Jaringan gagal tidak membatalkan sesi lokal. Membuka ulang aplikasi akan mencoba kembali.
+                    bukaLogin("Koneksi ke server gagal. Sesi tetap tersimpan; setelah koneksi pulih, buka ulang Planify untuk mencoba lagi.")
+                }
+                is SessionCheckResult.ServerFailure -> {
+                    // HTTP non-401 bukan bukti token dicabut.
+                    bukaLogin("Server mengembalikan HTTP ${sessionResult.status} saat memeriksa sesi. Sesi tetap tersimpan; coba lagi nanti.")
+                }
+                SessionCheckResult.InvalidResponse -> {
+                    // Respons tidak cocok dengan kontrak sesi, tetapi bukan bukti token dicabut.
+                    bukaLogin("Respons server untuk sesi tidak valid. Sesi tetap tersimpan; coba lagi setelah memeriksa API.")
                 }
             }
         }
