@@ -14,12 +14,12 @@ flowchart TD
     D -- jaringan/API tidak tersedia --> C
     C -- Login PHP sukses --> G[Simpan token di SessionManager] --> E
     C --> H[AktivitasDaftar / Lupa sandi]
-    H --> I[PengelolaAutentikasi Firebase]
+    H --> I[AuthRepository dan PHP API]
 ```
 
 `SessionManager` menyimpan bearer token terenkripsi AES-GCM dengan Android Keystore dan SharedPreferences. `AuthInterceptor` menambahkan bearer token hanya untuk origin API yang sama. `AktivitasMasuk` mengirim login melalui `data.autentikasi.AuthRepository`; splash memverifikasi sesi menggunakan `GET /me`. Saat sesi tak dapat diverifikasi karena jaringan/API, token dipertahankan, tetapi pengguna tetap diarahkan ke login.
 
-`PengelolaAutentikasi` memakai Firebase Auth untuk registrasi, reset/kirim email, verifikasi kode OTP, dan pengaturan sandi sesuai fungsi yang ada. Login PHP terpisah dari Firebase. Logout perlu ditelusuri di UI profil; jangan menganggap logout satu sistem otomatis mengakhiri sistem lain.
+Registrasi, login, logout, pemeriksaan sesi, profil, OTP, dan reset password menggunakan PHP REST API. Token disimpan oleh `SessionManager` dan dikirim sebagai Bearer token untuk origin API.
 
 ## Navigasi utama
 

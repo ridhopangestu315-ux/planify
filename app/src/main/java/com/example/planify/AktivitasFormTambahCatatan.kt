@@ -8,69 +8,65 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.planify.data.ApiHttpFailure
+import com.example.planify.data.PlanifyRepository
 import com.example.planify.databinding.AktivitasFormTambahCatatanBinding
+import com.example.planify.inti.jaringan.CatatanRequest
+import com.example.planify.inti.sesi.SessionManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
-/**
- * AktivitasFormTambahCatatan mengelola formulir pembuatan catatan baru Planify.
- */
 class AktivitasFormTambahCatatan : AppCompatActivity() {
     private lateinit var binding: AktivitasFormTambahCatatanBinding
+    private lateinit var repository: PlanifyRepository
+    private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val warnaPilihan = listOf("#3B82F6", "#8B5CF6", "#22C55E", "#F59E0B", "#EF4444", "#64748B")
     private var kategoriAktif = "Akademik"
     private var indeksWarnaAktif = 0
+    private var catatanId: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         binding = AktivitasFormTambahCatatanBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        repository = PlanifyRepository(SessionManager(this))
+        catatanId = intent.getLongExtra("catatan_id", -1L).takeIf { it > 0L }
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainFormTambahCatatan) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
+        binding.tombolKembaliFormCatatan.setOnClickListener { finish() }
+        binding.layoutDropdownKategoriCatatan.setOnClickListener { bukaMenuKategori() }
 
-        // Tombol Kembali
-        binding.tombolKembaliFormCatatan.setOnClickListener {
-            finish()
-        }
-
-        // Dropdown Kategori
-        binding.layoutDropdownKategoriCatatan.setOnClickListener {
-            bukaMenuKategori()
-        }
-
-        // Pemilihan Warna / Label
-        val daftarKotakWarna = listOf(
-            Pair(binding.kotakWarna1, binding.centangWarna1),
-            Pair(binding.kotakWarna2, binding.centangWarna2),
-            Pair(binding.kotakWarna3, binding.centangWarna3),
-            Pair(binding.kotakWarna4, binding.centangWarna4),
-            Pair(binding.kotakWarna5, binding.centangWarna5),
-            Pair(binding.kotakWarna6, binding.centangWarna6)
+        val colorBoxes = listOf(
+            binding.kotakWarna1 to binding.centangWarna1,
+            binding.kotakWarna2 to binding.centangWarna2,
+            binding.kotakWarna3 to binding.centangWarna3,
+            binding.kotakWarna4 to binding.centangWarna4,
+            binding.kotakWarna5 to binding.centangWarna5,
+            binding.kotakWarna6 to binding.centangWarna6
         )
-
-        for ((index, pair) in daftarKotakWarna.withIndex()) {
+        colorBoxes.forEachIndexed { index, pair ->
             pair.first.setOnClickListener {
                 indeksWarnaAktif = index
-                perbaruiTampilanWarna(daftarKotakWarna)
+                perbaruiTampilanWarna(colorBoxes)
             }
         }
-        perbaruiTampilanWarna(daftarKotakWarna)
-
-        // Tombol Simpan Catatan
-        binding.tombolSimpanCatatan.setOnClickListener {
-            simpanCatatanBaru()
-        }
+        perbaruiTampilanWarna(colorBoxes)
+        binding.tombolSimpanCatatan.setOnClickListener { simpanCatatan() }
+        catatanId?.let(::muatCatatan)
     }
 
     private fun bukaMenuKategori() {
         val popup = PopupMenu(this, binding.layoutDropdownKategoriCatatan)
-        popup.menu.add("Akademik")
-        popup.menu.add("Tugas")
-        popup.menu.add("Pribadi")
-        popup.menu.add("Lainnya")
-
+        listOf("Akademik", "Tugas", "Pribadi", "Lainnya").forEach(popup.menu::add)
         popup.setOnMenuItemClickListener { item ->
             kategoriAktif = item.title.toString()
             binding.teksKategoriCatatanTerpilih.text = kategoriAktif
@@ -81,31 +77,83 @@ class AktivitasFormTambahCatatan : AppCompatActivity() {
     }
 
     private fun perbaruiTampilanWarna(daftar: List<Pair<View, View>>) {
-        for ((i, pair) in daftar.withIndex()) {
-            if (i == indeksWarnaAktif) {
-                pair.first.setBackgroundResource(R.drawable.latar_opsi_terpilih)
-                pair.second.visibility = View.VISIBLE
-            } else {
-                pair.first.setBackgroundResource(R.drawable.latar_kotak_input)
-                pair.second.visibility = View.GONE
+        daftar.forEachIndexed { index, pair ->
+            val selected = index == indeksWarnaAktif
+            pair.first.setBackgroundResource(if (selected) R.drawable.latar_opsi_terpilih else R.drawable.latar_kotak_input)
+            pair.second.visibility = if (selected) View.VISIBLE else View.GONE
+        }
+    }
+
+    private fun muatCatatan(id: Long) {
+        binding.tombolSimpanCatatan.isEnabled = false
+        activityScope.launch {
+            try {
+                val note = repository.getCatatan(id)
+                binding.etJudulCatatan.setText(note.judul)
+                binding.etIsiCatatan.setText(note.isi.orEmpty())
+                kategoriAktif = note.kategori ?: "Akademik"
+                binding.teksKategoriCatatanTerpilih.text = kategoriAktif
+                indeksWarnaAktif = warnaPilihan.indexOf(note.warna).coerceAtLeast(0)
+                binding.switchCatatanPenting.isChecked = note.penting != 0
+                val boxes = listOf(
+                    binding.kotakWarna1 to binding.centangWarna1,
+                    binding.kotakWarna2 to binding.centangWarna2,
+                    binding.kotakWarna3 to binding.centangWarna3,
+                    binding.kotakWarna4 to binding.centangWarna4,
+                    binding.kotakWarna5 to binding.centangWarna5,
+                    binding.kotakWarna6 to binding.centangWarna6
+                )
+                perbaruiTampilanWarna(boxes)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Toast.makeText(this@AktivitasFormTambahCatatan, "Catatan gagal dimuat.", Toast.LENGTH_LONG).show()
+                finish()
+            } finally {
+                binding.tombolSimpanCatatan.isEnabled = true
             }
         }
     }
 
-    private fun simpanCatatanBaru() {
-        val judul = binding.etJudulCatatan.text.toString().trim()
-        val isi = binding.etIsiCatatan.text.toString().trim()
-        val penting = binding.switchCatatanPenting.isChecked
-
-        when {
-            judul.isEmpty() -> {
-                binding.etJudulCatatan.error = "Judul catatan harus diisi"
-                binding.etJudulCatatan.requestFocus()
-            }
-            else -> {
-                Toast.makeText(this, "Catatan '$judul' berhasil disimpan!", Toast.LENGTH_SHORT).show()
+    private fun simpanCatatan() {
+        val title = binding.etJudulCatatan.text.toString().trim()
+        if (title.isEmpty()) {
+            binding.etJudulCatatan.error = "Judul catatan harus diisi"
+            binding.etJudulCatatan.requestFocus()
+            return
+        }
+        val request = CatatanRequest(
+            judul = title,
+            isi = binding.etIsiCatatan.text.toString().trim(),
+            kategori = kategoriAktif,
+            warna = warnaPilihan[indeksWarnaAktif],
+            penting = binding.switchCatatanPenting.isChecked
+        )
+        binding.tombolSimpanCatatan.isEnabled = false
+        binding.tombolSimpanCatatan.text = "Menyimpan..."
+        activityScope.launch {
+            try {
+                val id = catatanId
+                if (id == null) repository.createCatatan(request) else repository.updateCatatan(id, request)
+                Toast.makeText(this@AktivitasFormTambahCatatan, "Catatan tersimpan.", Toast.LENGTH_SHORT).show()
                 finish()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiHttpFailure) {
+                Toast.makeText(this@AktivitasFormTambahCatatan, "Simpan catatan gagal (HTTP ${e.statusCode}).", Toast.LENGTH_LONG).show()
+            } catch (_: Exception) {
+                Toast.makeText(this@AktivitasFormTambahCatatan, "Catatan gagal disimpan. Periksa koneksi.", Toast.LENGTH_LONG).show()
+            } finally {
+                if (!isFinishing) {
+                    binding.tombolSimpanCatatan.isEnabled = true
+                    binding.tombolSimpanCatatan.text = "Simpan Catatan"
+                }
             }
         }
+    }
+
+    override fun onDestroy() {
+        activityScope.cancel()
+        super.onDestroy()
     }
 }

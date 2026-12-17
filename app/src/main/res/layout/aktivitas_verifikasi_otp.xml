@@ -241,7 +241,6 @@
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
                 android:background="@drawable/latar_tombol_lanjutkan_nonaktif"
-                android:backgroundTint="@drawable/latar_tombol_lanjutkan_nonaktif"
                 android:text="Lanjutkan"
                 android:textColor="#FFFFFF"
                 android:textSize="16sp"

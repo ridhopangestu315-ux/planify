@@ -7,143 +7,184 @@ import android.text.TextWatcher
 import android.view.View
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.planify.data.ApiHttpFailure
+import com.example.planify.data.ApiInvalidResponse
+import com.example.planify.data.PlanifyRepository
 import com.example.planify.databinding.AktivitasCatatanBinding
+import com.example.planify.inti.jaringan.CatatanDto
+import com.example.planify.inti.sesi.SessionManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Locale
 
-/**
- * AktivitasCatatan mengelola tampilan dan interaksi halaman Catatan Planify dengan RecyclerView, pencarian, dan filter.
- */
 class AktivitasCatatan : AppCompatActivity() {
     private lateinit var binding: AktivitasCatatanBinding
     private lateinit var adaptorCatatan: AdaptorCatatan
-
-    // Data dummy awal kosong (dapat diisi untuk menguji kondisi daftar isi)
-    private val daftarCatatanDummy = mutableListOf<ModelCatatan>()
+    private lateinit var repository: PlanifyRepository
+    private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var daftarCatatan = emptyList<ModelCatatan>()
+    private var hanyaTerbaru = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         binding = AktivitasCatatanBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        repository = PlanifyRepository(SessionManager(this))
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainCatatan) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
-
         aturRecyclerView()
         aturPencarianDanFilter()
-        aturInteraksi()
-        perbaruiTampilanState(daftarCatatanDummy)
+        aturNavigasi()
+        binding.tombolTambahCatatan.setOnClickListener {
+            startActivity(Intent(this, AktivitasFormTambahCatatan::class.java))
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        muatCatatan()
     }
 
     private fun aturRecyclerView() {
-        adaptorCatatan = AdaptorCatatan(daftarCatatanDummy) { catatan ->
-            Toast.makeText(this, "Membuka: ${catatan.judulCatatan}", Toast.LENGTH_SHORT).show()
-        }
+        adaptorCatatan = AdaptorCatatan(
+            emptyList(),
+            ketikaItemDitekan = { bukaForm(it) },
+            ketikaItemDitekanLama = { konfirmasiHapus(it) }
+        )
         binding.recyclerViewCatatan.layoutManager = LinearLayoutManager(this)
         binding.recyclerViewCatatan.adapter = adaptorCatatan
     }
 
     private fun aturPencarianDanFilter() {
-        // Tombol Filter "Semua"
         binding.filterSemua.setOnClickListener {
-            binding.filterSemua.setBackgroundResource(R.drawable.latar_filter_aktif)
-            binding.filterSemua.setTextColor(android.graphics.Color.WHITE)
-            binding.filterTerkini.setBackgroundResource(R.drawable.latar_filter_tidak_aktif)
-            binding.filterTerkini.setTextColor(android.graphics.Color.parseColor("#182B49"))
-            adaptorCatatan.perbaruiData(daftarCatatanDummy)
-            perbaruiTampilanState(daftarCatatanDummy)
+            hanyaTerbaru = false
+            aturTombolFilter()
+            terapkanFilter()
         }
-
-        // Tombol Filter "Terkini"
         binding.filterTerkini.setOnClickListener {
-            binding.filterTerkini.setBackgroundResource(R.drawable.latar_filter_aktif)
-            binding.filterTerkini.setTextColor(android.graphics.Color.WHITE)
-            binding.filterSemua.setBackgroundResource(R.drawable.latar_filter_tidak_aktif)
-            binding.filterSemua.setTextColor(android.graphics.Color.parseColor("#182B49"))
-            val dataTerkini = daftarCatatanDummy.sortedByDescending { it.tanggalDibuat }
-            adaptorCatatan.perbaruiData(dataTerkini)
-            perbaruiTampilanState(dataTerkini)
+            hanyaTerbaru = true
+            aturTombolFilter()
+            terapkanFilter()
         }
-
-        // Pencarian Catatan
         binding.etCariCatatan.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                val kataKunci = s.toString().trim().lowercase()
-                val hasilFilter = daftarCatatanDummy.filter {
-                    it.judulCatatan.lowercase().contains(kataKunci) ||
-                            it.isiCatatan.lowercase().contains(kataKunci)
-                }
-                adaptorCatatan.perbaruiData(hasilFilter)
-                perbaruiTampilanState(hasilFilter)
-            }
-            override fun afterTextChanged(s: Editable?) {}
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = terapkanFilter()
+            override fun afterTextChanged(s: Editable?) = Unit
         })
+        aturTombolFilter()
     }
 
-    private fun aturInteraksi() {
-        // Tombol Tambah Catatan (FAB)
-        binding.tombolTambahCatatan.setOnClickListener {
-            val catatanBaru = ModelCatatan(
-                idCatatan = System.currentTimeMillis().toString(),
-                judulCatatan = "Catatan Kuliah Pemrograman Mobile",
-                isiCatatan = "Mempelajari RecyclerView, ViewBinding, dan navigasi XML di Android Studio.",
-                tanggalDibuat = "11 November 2026",
-                tanggalDiperbarui = "11 November 2026"
-            )
-            daftarCatatanDummy.add(catatanBaru)
-            adaptorCatatan.perbaruiData(daftarCatatanDummy)
-            perbaruiTampilanState(daftarCatatanDummy)
-            Toast.makeText(this, "Catatan baru ditambahkan!", Toast.LENGTH_SHORT).show()
-        }
+    private fun aturTombolFilter() {
+        binding.filterSemua.setBackgroundResource(if (hanyaTerbaru) R.drawable.latar_filter_tidak_aktif else R.drawable.latar_filter_aktif)
+        binding.filterTerkini.setBackgroundResource(if (hanyaTerbaru) R.drawable.latar_filter_aktif else R.drawable.latar_filter_tidak_aktif)
+        binding.filterSemua.setTextColor(if (hanyaTerbaru) android.graphics.Color.parseColor("#182B49") else android.graphics.Color.WHITE)
+        binding.filterTerkini.setTextColor(if (hanyaTerbaru) android.graphics.Color.WHITE else android.graphics.Color.parseColor("#182B49"))
+    }
 
-        // Navigasi Bawah
-        binding.menuBerandaCatatan.setOnClickListener {
-            val intent = Intent(this, AktivitasUtama::class.java)
-            intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            startActivity(intent)
-            finish()
-        }
-
-        binding.menuJadwalCatatan.setOnClickListener {
-            val intent = Intent(this, AktivitasJadwal::class.java)
-            intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            startActivity(intent)
-            finish()
-        }
-
-        binding.menuCatatanCatatan.setOnClickListener {
-            // Sudah berada di halaman Catatan
-        }
-
-        binding.menuKegiatanCatatan.setOnClickListener {
-            val intent = Intent(this, AktivitasKegiatan::class.java)
-            intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            startActivity(intent)
-            finish()
-        }
-
-        binding.menuKalenderCatatan.setOnClickListener {
-            val intent = Intent(this, AktivitasKalender::class.java)
-            intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            startActivity(intent)
-            finish()
+    private fun muatCatatan() {
+        binding.tombolTambahCatatan.isEnabled = false
+        activityScope.launch {
+            try {
+                daftarCatatan = repository.getCatatan().map(::keModel)
+                terapkanFilter()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiHttpFailure) {
+                tampilkanError("Catatan gagal dimuat (HTTP ${e.statusCode}).")
+            } catch (_: Exception) {
+                tampilkanError("Catatan tidak dapat dimuat. Periksa koneksi dan sesi akun.")
+            } finally {
+                binding.tombolTambahCatatan.isEnabled = true
+            }
         }
     }
 
-    private fun perbaruiTampilanState(data: List<ModelCatatan>) {
-        if (data.isEmpty()) {
-            binding.tataLetakKosongCatatan.visibility = View.VISIBLE
-            binding.recyclerViewCatatan.visibility = View.GONE
-        } else {
-            binding.tataLetakKosongCatatan.visibility = View.GONE
-            binding.recyclerViewCatatan.visibility = View.VISIBLE
+    private fun keModel(dto: CatatanDto) = ModelCatatan(
+        idCatatan = dto.id.toString(),
+        judulCatatan = dto.judul,
+        isiCatatan = dto.isi.orEmpty(),
+        tanggalDibuat = dto.createdAt?.take(10).orEmpty(),
+        tanggalDiperbarui = dto.updatedAt?.take(10).orEmpty(),
+        kategori = dto.kategori.orEmpty(),
+        warna = dto.warna.orEmpty(),
+        penting = dto.penting != 0
+    )
+
+    private fun terapkanFilter() {
+        val query = binding.etCariCatatan.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        val sumber = if (hanyaTerbaru) daftarCatatan.sortedByDescending { it.tanggalDiperbarui } else daftarCatatan
+        val hasil = sumber.filter {
+            it.judulCatatan.lowercase(Locale.ROOT).contains(query) ||
+                it.isiCatatan.lowercase(Locale.ROOT).contains(query)
         }
+        adaptorCatatan.perbaruiData(hasil)
+        binding.tataLetakKosongCatatan.visibility = if (hasil.isEmpty()) View.VISIBLE else View.GONE
+        binding.recyclerViewCatatan.visibility = if (hasil.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun bukaForm(catatan: ModelCatatan) {
+        startActivity(Intent(this, AktivitasFormTambahCatatan::class.java).putExtra("catatan_id", catatan.idCatatan.toLong()))
+    }
+
+    private fun konfirmasiHapus(catatan: ModelCatatan) {
+        AlertDialog.Builder(this)
+            .setTitle("Hapus catatan?")
+            .setMessage("Catatan ini akan dihapus dari akun Anda.")
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Hapus") { _, _ -> hapusCatatan(catatan) }
+            .show()
+    }
+
+    private fun hapusCatatan(catatan: ModelCatatan) {
+        activityScope.launch {
+            try {
+                repository.deleteCatatan(catatan.idCatatan.toLong())
+                Toast.makeText(this@AktivitasCatatan, "Catatan dihapus.", Toast.LENGTH_SHORT).show()
+                muatCatatan()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiHttpFailure) {
+                tampilkanError("Catatan gagal dihapus (HTTP ${e.statusCode}).")
+            } catch (_: Exception) {
+                tampilkanError("Catatan gagal dihapus. Periksa koneksi.")
+            }
+        }
+    }
+
+    private fun aturNavigasi() {
+        binding.menuBerandaCatatan.setOnClickListener { buka(AktivitasUtama::class.java) }
+        binding.menuJadwalCatatan.setOnClickListener { buka(AktivitasJadwal::class.java) }
+        binding.menuCatatanCatatan.setOnClickListener {}
+        binding.menuKegiatanCatatan.setOnClickListener { buka(AktivitasKegiatan::class.java) }
+        binding.menuKalenderCatatan.setOnClickListener { buka(AktivitasKalender::class.java) }
+    }
+
+    private fun buka(activity: Class<*>) {
+        startActivity(Intent(this, activity).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        finish()
+    }
+
+    private fun tampilkanError(pesan: String) {
+        Toast.makeText(this, pesan, Toast.LENGTH_LONG).show()
+    }
+
+    override fun onDestroy() {
+        activityScope.cancel()
+        super.onDestroy()
     }
 }

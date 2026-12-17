@@ -34,9 +34,7 @@ data class AuthData(
     @SerializedName("user") val user: UserResponse
 )
 
-data class CurrentUserData(
-    @SerializedName("user") val user: UserResponse
-)
+data class CurrentUserData(@SerializedName("user") val user: UserResponse)
 
 data class ForgotPasswordRequest(@SerializedName("email") val email: String)
 data class ForgotPasswordData(
@@ -57,7 +55,69 @@ data class ResetPasswordRequest(
 )
 data class ResetPasswordData(@SerializedName("message") val message: String)
 
-/** Endpoint logout backend saat ini mengirim {"message": "..."} secara langsung. */
-data class LogoutResponse(
-    @SerializedName("message") val message: String? = null
+/** Endpoint logout backend mengirim {"message": "..."} tanpa wrapper data. */
+data class LogoutResponse(@SerializedName("message") val message: String? = null)
+
+data class CatatanDto(
+    @SerializedName("id") val id: Long,
+    @SerializedName("judul") val judul: String,
+    @SerializedName("isi") val isi: String? = null,
+    @SerializedName("kategori") val kategori: String? = null,
+    @SerializedName("warna") val warna: String? = null,
+    @SerializedName("penting") val penting: Int = 0,
+    @SerializedName("created_at") val createdAt: String? = null,
+    @SerializedName("updated_at") val updatedAt: String? = null
+)
+data class CatatanListData(@SerializedName("catatan") val catatan: List<CatatanDto>)
+data class CatatanData(@SerializedName("catatan") val catatan: CatatanDto)
+data class CatatanRequest(
+    @SerializedName("judul") val judul: String,
+    @SerializedName("isi") val isi: String,
+    @SerializedName("kategori") val kategori: String,
+    @SerializedName("warna") val warna: String,
+    @SerializedName("penting") val penting: Boolean
+)
+
+data class KegiatanDto(
+    @SerializedName("id") val id: Long,
+    @SerializedName("judul") val judul: String,
+    @SerializedName("deskripsi") val deskripsi: String? = null,
+    @SerializedName("tanggal") val tanggal: String,
+    @SerializedName("waktu") val waktu: String? = null,
+    @SerializedName("kategori") val kategori: String? = null,
+    @SerializedName("prioritas") val prioritas: String = "Sedang",
+    @SerializedName("status") val status: String = "Pending",
+    @SerializedName("created_at") val createdAt: String? = null,
+    @SerializedName("updated_at") val updatedAt: String? = null
+)
+data class KegiatanListData(@SerializedName("kegiatan") val kegiatan: List<KegiatanDto>)
+data class KegiatanData(@SerializedName("kegiatan") val kegiatan: KegiatanDto)
+data class KegiatanRequest(
+    @SerializedName("judul") val judul: String,
+    @SerializedName("deskripsi") val deskripsi: String,
+    @SerializedName("tanggal") val tanggal: String,
+    @SerializedName("waktu") val waktu: String? = null,
+    @SerializedName("kategori") val kategori: String,
+    @SerializedName("prioritas") val prioritas: String,
+    @SerializedName("status") val status: String = "Pending"
+)
+
+data class JadwalDto(
+    @SerializedName("id") val id: Long,
+    @SerializedName("nama_jadwal") val namaJadwal: String,
+    @SerializedName("hari") val hari: String,
+    @SerializedName("jam_mulai") val jamMulai: String,
+    @SerializedName("jam_selesai") val jamSelesai: String? = null,
+    @SerializedName("pengingat_aktif") val pengingatAktif: Int = 0,
+    @SerializedName("pengingat_menit") val pengingatMenit: Int = 10
+)
+data class JadwalListData(@SerializedName("jadwal") val jadwal: List<JadwalDto>)
+data class JadwalData(@SerializedName("jadwal") val jadwal: JadwalDto)
+data class JadwalRequest(
+    @SerializedName("nama_jadwal") val namaJadwal: String,
+    @SerializedName("hari") val hari: String,
+    @SerializedName("jam_mulai") val jamMulai: String,
+    @SerializedName("jam_selesai") val jamSelesai: String? = null,
+    @SerializedName("pengingat_aktif") val pengingatAktif: Boolean = false,
+    @SerializedName("pengingat_menit") val pengingatMenit: Int = 10
 )

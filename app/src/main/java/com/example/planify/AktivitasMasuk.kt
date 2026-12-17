@@ -6,12 +6,14 @@ import android.text.method.PasswordTransformationMethod
 import android.view.View
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.planify.databinding.AktivitasMasukBinding
 import com.example.planify.data.autentikasi.AuthRepository
 import com.example.planify.data.autentikasi.LoginResult
+import com.example.planify.inti.jaringan.LocalNetworkAccess
 import com.example.planify.inti.sesi.SessionManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +27,15 @@ class AktivitasMasuk : AppCompatActivity() {
     private lateinit var authRepository: AuthRepository
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var sandiTerlihat = false
+    private var pendingLogin: (() -> Unit)? = null
+    private val localNetworkPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val pending = pendingLogin
+            pendingLogin = null
+            binding.btnMasuk.isEnabled = true
+            if (granted) pending?.invoke()
+            else if (pending != null) tampilkanPesanKesalahan("Izin jaringan lokal diperlukan untuk terhubung ke server pengembangan.")
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,6 +88,12 @@ class AktivitasMasuk : AppCompatActivity() {
     }
 
     private fun mulaiLogin(email: String, password: String) {
+        if (LocalNetworkAccess.permissionRequired(this)) {
+            pendingLogin = { mulaiLogin(email, password) }
+            binding.btnMasuk.isEnabled = false
+            localNetworkPermissionLauncher.launch(LocalNetworkAccess.PERMISSION)
+            return
+        }
         binding.btnMasuk.isEnabled = false
         activityScope.launch {
             val result = authRepository.login(email, password)

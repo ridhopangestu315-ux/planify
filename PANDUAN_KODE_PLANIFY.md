@@ -21,7 +21,7 @@ app/src/main/
 │   ├── LayarKalender.kt           (Halaman Kalender - Compose)
 │   ├── LayarProfil.kt             (Halaman Profil - Compose)
 │   ├── LayarPembuka.kt            (Splash Screen - Compose)
-│   └── PengelolaAutentikasi.kt    (Repository Firebase Auth)
+│   └── data/autentikasi/AuthRepository.kt (PHP REST API)
 └── res/
     ├── drawable/                  (Background, shape, dan ikon vector)
     ├── layout/                    (File XML layout UI)
@@ -42,7 +42,7 @@ app/src/main/
 - **`LayarKalender.kt`**: Halaman placeholder untuk kalender.
 - **`LayarProfil.kt`**: Halaman placeholder untuk profil pengguna.
 - **`LayarPembuka.kt`**: Halaman *Splash Screen* dengan animasi loading dan ilustrasi kalender berbasis Canvas.
-- **`PengelolaAutentikasi.kt`**: Kelas penghubung (*Repository*) untuk berinteraksi langsung dengan Firebase Authentication.
+- **`data/autentikasi/AuthRepository.kt`**: Repository untuk registrasi, login, pemulihan sandi, profil, dan sesi melalui PHP REST API.
 
 ---
 
@@ -61,14 +61,14 @@ app/src/main/
 ## 4. Fungsi Setiap Class
 
 - **`AktivitasUtama`**: Kelas `AppCompatActivity` yang menjadi titik masuk visual berbasis XML Layout.
-- **`PengelolaAutentikasi`**: Kelas helper/repository untuk membungkus operasi autentikasi Firebase.
+- **`AuthRepository`**: Repository autentikasi yang mengirim request melalui Retrofit dan menyimpan bearer token lewat `SessionManager`.
 
 ---
 
 ## 5. Fungsi Setiap Function Penting
 
 - **`onCreate()`**: Fungsi bawaan Android Activity yang dipanggil pertama kali saat aktivitas dibuat.
-- **`daftarkanPengguna()`**: Fungsi suspend untuk membuat akun Firebase Auth (`createUserWithEmailAndPassword`) dan memperbarui profil nama lengkap (`updateProfile`).
+- **`register()` dan `login()`**: Fungsi suspend yang mengirim kredensial ke PHP API; password tidak disimpan di perangkat.
 - **`LayarDaftar()`**: Fungsi Composable utama yang merender form pendaftaran dan menangani logika klik tombol daftar.
 
 ---
@@ -81,14 +81,14 @@ Aplikasi Planify menggunakan **AktivitasUtama** sebagai penampil utama layout XM
 
 ## 7. Cara Kerja Login dan Register
 
-- **Pendaftaran (`LayarDaftar.kt`)**: Pengguna mengisi nama lengkap, email, password, dan konfirmasi password. Setelah divalidasi, `PengelolaAutentikasi` mengirim data ke Firebase. Jika sukses, akun tercipta di server Firebase Console.
+- **Pendaftaran (`AktivitasDaftar.kt`)**: Setelah validasi, nama, email, dan password dikirim ke PHP API; server menyimpan akun di MySQL dan mengembalikan token.
 - **Masuk (`LayarMasuk.kt`)**: Pengguna memasukkan kredensial email dan password untuk masuk ke dalam aplikasi.
 
 ---
 
-## 8. Cara Kerja Firebase Authentication
+## 8. Cara Kerja Autentikasi PHP API
 
-Firebase Auth menangani enkripsi password dan manajemen sesi pengguna secara otomatis di cloud. Di proyek ini, `google-services.json` menghubungkan aplikasi Android dengan project Firebase Planify di server Google secara aman.
+PHP REST API + MySQL menjadi sumber kebenaran akun dan password. Android menerima bearer token, menyimpannya terenkripsi melalui Android Keystore, lalu memvalidasi sesi dengan `GET /api/me`.
 
 ---
 

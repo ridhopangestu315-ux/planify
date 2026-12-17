@@ -1,48 +1,68 @@
 ﻿package com.example.planify
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
-import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.planify.data.ApiHttpFailure
+import com.example.planify.data.PlanifyRepository
 import com.example.planify.databinding.AktivitasJadwalBinding
+import com.example.planify.inti.jaringan.JadwalDto
+import com.example.planify.inti.notifikasi.ReminderScheduler
+import com.example.planify.inti.sesi.SessionManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
-/**
- * AktivitasJadwal mengelola tampilan dan interaksi halaman Jadwal Mingguan Planify.
- */
 class AktivitasJadwal : AppCompatActivity() {
     private lateinit var binding: AktivitasJadwalBinding
+    private lateinit var repository: PlanifyRepository
+    private lateinit var adapter: AdaptorJadwal
+    private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var hariTerpilih = "Senin"
+    private var sudahMemintaIzinNotifikasi = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         binding = AktivitasJadwalBinding.inflate(layoutInflater)
         setContentView(binding.root)
-
+        repository = PlanifyRepository(SessionManager(this))
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainJadwal) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
-
-        // Setup pemilihan hari mingguan
+        adapter = AdaptorJadwal(emptyList(), ::bukaForm, ::konfirmasiHapus)
+        binding.recyclerViewJadwal.layoutManager = LinearLayoutManager(this)
+        binding.recyclerViewJadwal.adapter = adapter
         aturPemilihanHari()
-
-        // Setup Tombol Tambah Jadwal
         binding.tombolTambahJadwal.setOnClickListener {
-            val intent = Intent(this, AktivitasFormTambahJadwal::class.java)
-            startActivity(intent)
+            startActivity(Intent(this, AktivitasFormTambahJadwal::class.java).putExtra("hari", hariTerpilih))
         }
-
-        // Setup Navigasi Bawah (Bottom Navigation)
+        binding.bingkaiProfilJadwal.setOnClickListener { startActivity(Intent(this, AktivitasProfil::class.java)) }
+        binding.bingkaiNotifikasi.setOnClickListener { startActivity(Intent(this, AktivitasPengaturanNotifikasi::class.java)) }
         aturNavigasiBawah()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::repository.isInitialized && ::adapter.isInitialized) muatJadwal()
+    }
+
     private fun aturPemilihanHari() {
-        val daftarKotakHari = listOf(
+        val days = listOf(
             binding.kotakHariSenin to "Senin",
             binding.kotakHariSelasa to "Selasa",
             binding.kotakHariRabu to "Rabu",
@@ -51,63 +71,98 @@ class AktivitasJadwal : AppCompatActivity() {
             binding.kotakHariSabtu to "Sabtu",
             binding.kotakHariMinggu to "Minggu"
         )
-
-        for ((kotak, namaHari) in daftarKotakHari) {
-            kotak.setOnClickListener {
-                // Ubah semua kotak menjadi tidak terpilih
-                for ((k, _) in daftarKotakHari) {
-                    k.setBackgroundResource(R.drawable.latar_hari_tidak_terpilih)
-                    // Ubah warna teks anak di dalam kotak
-                    val teksHari = (k.getChildAt(0) as? android.widget.TextView)
-                    val teksTanggal = (k.getChildAt(1) as? android.widget.TextView)
-                    teksHari?.setTextColor(android.graphics.Color.parseColor("#182B49"))
-                    teksTanggal?.setTextColor(android.graphics.Color.parseColor("#182B49"))
+        days.forEach { (box, day) ->
+            box.setOnClickListener {
+                hariTerpilih = day
+                days.forEach { (item, _) ->
+                    item.setBackgroundResource(R.drawable.latar_hari_tidak_terpilih)
+                    (item.getChildAt(0) as? android.widget.TextView)?.setTextColor(android.graphics.Color.parseColor("#182B49"))
+                    (item.getChildAt(1) as? android.widget.TextView)?.setTextColor(android.graphics.Color.parseColor("#182B49"))
                 }
-
-                // Tandai kotak yang diklik sebagai terpilih
-                kotak.setBackgroundResource(R.drawable.latar_hari_terpilih)
-                val teksHariTerpilih = (kotak.getChildAt(0) as? android.widget.TextView)
-                val teksTanggalTerpilih = (kotak.getChildAt(1) as? android.widget.TextView)
-                teksHariTerpilih?.setTextColor(android.graphics.Color.WHITE)
-                teksTanggalTerpilih?.setTextColor(android.graphics.Color.WHITE)
-
-                // Perbarui judul jadwal harian
-                binding.teksJudulJadwalHarian.text = "Jadwal Hari $namaHari"
+                box.setBackgroundResource(R.drawable.latar_hari_terpilih)
+                (box.getChildAt(0) as? android.widget.TextView)?.setTextColor(android.graphics.Color.WHITE)
+                (box.getChildAt(1) as? android.widget.TextView)?.setTextColor(android.graphics.Color.WHITE)
+                binding.teksJudulJadwalHarian.text = "Jadwal Hari $day"
+                muatJadwal()
             }
         }
     }
 
+    private fun muatJadwal() {
+        binding.tombolTambahJadwal.isEnabled = false
+        activityScope.launch {
+            try {
+                val semuaJadwal = repository.getJadwal()
+                semuaJadwal.forEach { ReminderScheduler.scheduleWeekly(this@AktivitasJadwal, it) }
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    semuaJadwal.any { it.pengingatAktif != 0 } &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+                    !sudahMemintaIzinNotifikasi
+                ) {
+                    sudahMemintaIzinNotifikasi = true
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 701)
+                }
+                val rows = semuaJadwal.filter { it.hari == hariTerpilih }
+                adapter.update(rows)
+                binding.badgeJumlahJadwal.text = "${rows.size} Jadwal"
+                binding.tataLetakKosongJadwal.visibility = if (rows.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
+                binding.recyclerViewJadwal.visibility = if (rows.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiHttpFailure) {
+                tampilkanError("Jadwal gagal dimuat (HTTP ${e.statusCode}).")
+            } catch (_: Exception) {
+                tampilkanError("Jadwal tidak dapat dimuat. Periksa koneksi dan sesi akun.")
+            } finally {
+                binding.tombolTambahJadwal.isEnabled = true
+            }
+        }
+    }
+
+    private fun bukaForm(item: JadwalDto) {
+        startActivity(Intent(this, AktivitasFormTambahJadwal::class.java).putExtra("jadwal_id", item.id))
+    }
+
+    private fun konfirmasiHapus(item: JadwalDto) {
+        AlertDialog.Builder(this)
+            .setTitle("Hapus jadwal?")
+            .setMessage("Jadwal ini akan dihapus dari akun Anda.")
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Hapus") { _, _ ->
+                activityScope.launch {
+                    try {
+                        repository.deleteJadwal(item.id)
+                        ReminderScheduler.cancelWeekly(this@AktivitasJadwal, item.id)
+                        Toast.makeText(this@AktivitasJadwal, "Jadwal dihapus.", Toast.LENGTH_SHORT).show()
+                        muatJadwal()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        tampilkanError("Jadwal gagal dihapus.")
+                    }
+                }
+            }.show()
+    }
+
     private fun aturNavigasiBawah() {
-        binding.menuBerandaJadwal.setOnClickListener {
-            val intent = Intent(this, AktivitasUtama::class.java)
-            intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            startActivity(intent)
-            finish()
-        }
+        binding.menuBerandaJadwal.setOnClickListener { buka(AktivitasUtama::class.java) }
+        binding.menuJadwalJadwal.setOnClickListener {}
+        binding.menuCatatanJadwal.setOnClickListener { buka(AktivitasCatatan::class.java) }
+        binding.menuKegiatanJadwal.setOnClickListener { buka(AktivitasKegiatan::class.java) }
+        binding.menuKalenderJadwal.setOnClickListener { buka(AktivitasKalender::class.java) }
+    }
 
-        binding.menuJadwalJadwal.setOnClickListener {
-            // Sudah berada di halaman Jadwal
-        }
+    private fun buka(activity: Class<*>) {
+        startActivity(Intent(this, activity).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        finish()
+    }
 
-        binding.menuCatatanJadwal.setOnClickListener {
-            val intent = Intent(this, AktivitasCatatan::class.java)
-            intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            startActivity(intent)
-            finish()
-        }
+    private fun tampilkanError(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
 
-        binding.menuKegiatanJadwal.setOnClickListener {
-            val intent = Intent(this, AktivitasKegiatan::class.java)
-            intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            startActivity(intent)
-            finish()
-        }
-
-        binding.menuKalenderJadwal.setOnClickListener {
-            val intent = Intent(this, AktivitasKalender::class.java)
-            intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            startActivity(intent)
-            finish()
-        }
+    override fun onDestroy() {
+        activityScope.cancel()
+        super.onDestroy()
     }
 }

@@ -10,11 +10,11 @@ Package lama dan baru untuk pekerjaan inti:
 | AuthRepository.kt, LoginResult, SessionCheckResult | `com.example.planify.network` | `com.example.planify.data.autentikasi` | Selesai; import DTO dan client dari package jaringan |
 | SessionManager.kt | `com.example.planify.session` | `com.example.planify.inti.sesi` | Selesai |
 
-Referensi diperbarui di `AktivitasMasuk`, `AktivitasPembuka`, `AuthRepository`, `RetrofitClient`, `AuthInterceptor`, `ApiConnectivityTest`, dan semua pemakai yang mengimpor SessionManager. Tidak ada referensi package lama network/session yang tersisa di source Kotlin. Nama endpoint, field JSON, Firebase, mekanisme token, manifest Activity, Intent, XML dan Gradle tidak diubah.
+Referensi diperbarui di `AktivitasMasuk`, `AktivitasPembuka`, `AuthRepository`, `RetrofitClient`, `AuthInterceptor`, `ApiConnectivityTest`, dan semua pemakai yang mengimpor SessionManager. Tidak ada referensi package lama network/session yang tersisa di source Kotlin. Nama endpoint, field JSON, mekanisme token, manifest Activity, Intent, XML dan Gradle tidak diubah.
 
 ## File fitur yang belum dipindah
-Semua Activity, layar, adapter, model bisnis, dan `PengelolaAutentikasi` masih berada di `com.example.planify`. Target penempatan berikutnya:
-- Activity auth → `tampilan.autentikasi`; PengelolaAutentikasi tetap di `data.autentikasi` bila logikanya bukan UI.
+Semua Activity, layar, adapter, dan model bisnis masih berada di `com.example.planify`. Target penempatan berikutnya:
+- Activity auth → `tampilan.autentikasi`; `AuthRepository` tetap di package data autentikasi.
 - Activity/layar/adapter catatan, jadwal, kegiatan, kalender, profil, pengaturan/notifikasi → package `tampilan` per fitur.
 - ModelCatatan, ModelKegiatan, ModelTanggal → `model` setelah perubahan import dipetakan.
 - Data fitur lainnya tetap di Activity karena belum ada repository/sumber data terpisah; jangan membuat class duplikat.

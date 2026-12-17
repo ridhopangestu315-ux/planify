@@ -16,7 +16,7 @@ Package kosong tidak perlu dibuat sebagai placeholder. Buat package ketika ada k
 ## Rencana penempatan
 - Infrastruktur Retrofit, interceptor, konfigurasi build network: `core.network`.
 - `SessionManager`: `core.session`.
-- API/data-source autentikasi: `data.auth`; `PengelolaAutentikasi` dan layar/Activity login: `ui.auth`.
+- API/data-source autentikasi: `data.auth`; layar/Activity login: `ui.auth`.
 - Adapter, layar, dan Activity catatan: `ui.catatan`; model data catatan: `domain.model` atau `data.catatan` setelah peran aktual dikonfirmasi.
 - Jadwal dan kegiatan mengikuti package UI dan data masing-masing.
 - Kalender: `ui.calendar`; model tanggal lintas fitur diletakkan di `domain.model` bila memang dipakai lintas fitur.

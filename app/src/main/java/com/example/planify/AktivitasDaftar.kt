@@ -1,7 +1,6 @@
 ﻿package com.example.planify
 
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.text.method.PasswordTransformationMethod
 import android.view.View
@@ -9,12 +8,12 @@ import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.planify.data.autentikasi.AuthRepository
 import com.example.planify.data.autentikasi.RegisterResult
 import com.example.planify.databinding.AktivitasDaftarBinding
+import com.example.planify.inti.jaringan.LocalNetworkAccess
 import com.example.planify.inti.sesi.SessionManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -99,16 +98,10 @@ class AktivitasDaftar : AppCompatActivity() {
 
     private fun daftar(nama: String, email: String, password: String) {
         if (!binding.btnDaftar.isEnabled) return
-        if (BuildConfig.DEBUG &&
-            Build.VERSION.SDK_INT >= 37 &&
-            ContextCompat.checkSelfPermission(
-                this,
-                "android.permission.ACCESS_LOCAL_NETWORK"
-            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) {
+        if (LocalNetworkAccess.permissionRequired(this)) {
             pendingRegistration = { daftar(nama, email, password) }
             binding.btnDaftar.isEnabled = false
-            localNetworkPermissionLauncher.launch("android.permission.ACCESS_LOCAL_NETWORK")
+            localNetworkPermissionLauncher.launch(LocalNetworkAccess.PERMISSION)
             return
         }
         aturStatusMemuat(true)

@@ -31,7 +31,6 @@ class AktivitasProfil : AppCompatActivity() {
         binding = AktivitasProfilBinding.inflate(layoutInflater)
         setContentView(binding.root)
         authRepository = AuthRepository(SessionManager(this))
-        muatProfil()
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainProfil) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -81,6 +80,11 @@ class AktivitasProfil : AppCompatActivity() {
             val intent = Intent(this, AktivitasBahasa::class.java)
             startActivity(intent)
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::authRepository.isInitialized) muatProfil()
     }
 
     private fun muatProfil() {

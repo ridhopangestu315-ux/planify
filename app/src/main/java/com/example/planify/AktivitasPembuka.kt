@@ -5,12 +5,14 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.planify.databinding.AktivitasPembukaBinding
 import com.example.planify.data.autentikasi.AuthRepository
 import com.example.planify.data.autentikasi.SessionCheckResult
+import com.example.planify.inti.jaringan.LocalNetworkAccess
 import com.example.planify.inti.sesi.SessionManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +26,11 @@ class AktivitasPembuka : AppCompatActivity() {
     private lateinit var authRepository: AuthRepository
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val handler = Handler(Looper.getMainLooper())
+    private val localNetworkPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) pulihkanSesi()
+            else bukaLogin("Izin jaringan lokal diperlukan untuk memeriksa sesi pada server pengembangan.")
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,6 +49,8 @@ class AktivitasPembuka : AppCompatActivity() {
         handler.postDelayed({
             if (SessionManager(this).getToken().isNullOrBlank()) {
                 bukaLogin()
+            } else if (LocalNetworkAccess.permissionRequired(this)) {
+                localNetworkPermissionLauncher.launch(LocalNetworkAccess.PERMISSION)
             } else {
                 pulihkanSesi()
             }

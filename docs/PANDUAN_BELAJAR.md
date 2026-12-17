@@ -16,7 +16,7 @@ Adapter seperti `AdaptorCatatan` mengubah setiap objek menjadi tampilan baris. M
 ## Koneksi jaringan
 `inti.jaringan.ApiService` mendeskripsikan endpoint Retrofit. `RetrofitClient` membentuk Retrofit/OkHttp, `AuthInterceptor` melampirkan bearer token, model API mendeskripsikan JSON, dan `data.autentikasi.AuthRepository` mengubah respons login/`/me` menjadi hasil yang dipakai UI. Konfigurasi URL ada pada BuildConfig Gradle per build type. Hindari mengubah path/field JSON tanpa koordinasi dengan backend PHP.
 
-`inti.sesi.SessionManager` mengurus simpan/baca/hapus token. Ia tidak mengirim request. Firebase Auth berada di `PengelolaAutentikasi` untuk proses Firebase yang memang digunakan; itu berbeda dari login PHP.
+`inti.sesi.SessionManager` mengurus simpan/baca/hapus token. Ia tidak mengirim request. Seluruh autentikasi menggunakan PHP API melalui `AuthRepository`.
 
 ## Contoh menelusuri simpan catatan
 Mulai dari tombol simpan pada `AktivitasFormTambahCatatan.kt`; periksa validasi input dan apa yang dilakukan listener. Lanjutkan ke pembuatan `ModelCatatan` atau hasil Intent, lalu lihat bagaimana `AktivitasCatatan` memperbarui daftar dan `AdaptorCatatan` menampilkan item. Periksa apakah data hanya di memori, disimpan lokal, atau dikirim ke API. Saat ini belum ada repository/API catatan khusus, jadi jangan menganggap tombol simpan mengirim ke MySQL; server MySQL diakses oleh backend PHP hanya jika kode Android melakukan request.

@@ -1,0 +1,222 @@
+package com.example.planify.inti.notifikasi
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.example.planify.AktivitasUtama
+import com.example.planify.R
+import com.example.planify.inti.jaringan.JadwalDto
+import com.example.planify.inti.jaringan.KegiatanDto
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+object ReminderScheduler {
+    private const val CHANNEL_ID = "planify_reminders"
+    private const val SCHEDULES = "PlanifyReminderSchedule"
+    private const val EXTRA_TYPE = "type"
+    private const val EXTRA_ID = "id"
+    private const val EXTRA_TITLE = "title"
+    private const val EXTRA_DAY = "day"
+    private const val EXTRA_TIME = "time"
+    private const val EXTRA_MINUTES = "minutes"
+
+    fun scheduleWeekly(context: Context, item: JadwalDto) {
+        if (item.pengingatAktif == 0) {
+            cancelWeekly(context, item.id)
+            return
+        }
+        val day = dayOfWeek(item.hari) ?: return
+        val time = item.jamMulai.take(5)
+        save(context, mapOf(
+            "weekly.${item.id}.day" to item.hari,
+            "weekly.${item.id}.title" to item.namaJadwal,
+            "weekly.${item.id}.time" to time,
+            "weekly.${item.id}.minutes" to item.pengingatMenit.toString()
+        ))
+        scheduleWeeklyAlarm(context, item.id, item.namaJadwal, item.hari, time, item.pengingatMenit, day)
+    }
+
+    fun scheduleActivity(context: Context, item: KegiatanDto, minutesBefore: Int) {
+        val time = item.waktu?.take(5) ?: run {
+            cancelActivity(context, item.id)
+            return
+        }
+        val minutes = minutesBefore.coerceIn(0, 1440)
+        val due = parseDateTime(item.tanggal, time) ?: run {
+            cancelActivity(context, item.id)
+            return
+        }
+        val trigger = due - minutes * 60_000L
+        if (trigger <= System.currentTimeMillis()) {
+            cancelActivity(context, item.id)
+            return
+        }
+        save(context, mapOf(
+            "activity.${item.id}.date" to item.tanggal,
+            "activity.${item.id}.time" to time,
+            "activity.${item.id}.title" to item.judul,
+            "activity.${item.id}.minutes" to minutes.toString()
+        ))
+        scheduleActivityAlarm(context, item.id, item.judul, trigger)
+    }
+
+    fun cancelWeekly(context: Context, id: Long) {
+        cancel(context, requestId("schedule", id))
+        remove(context, "weekly.$id.")
+    }
+
+    fun cancelActivity(context: Context, id: Long) {
+        cancel(context, requestId("activity", id))
+        remove(context, "activity.$id.")
+    }
+
+    internal fun restoreAfterBoot(context: Context) {
+        val prefs = context.getSharedPreferences(SCHEDULES, Context.MODE_PRIVATE)
+        prefs.all.keys.filter { it.startsWith("weekly.") && it.endsWith(".day") }.forEach { dayKey ->
+            val parts = dayKey.split('.')
+            val id = parts.getOrNull(1)?.toLongOrNull() ?: return@forEach
+            val dayName = prefs.getString(dayKey, null) ?: return@forEach
+            val title = prefs.getString("weekly.$id.title", null) ?: return@forEach
+            val time = prefs.getString("weekly.$id.time", null) ?: return@forEach
+            val minutes = prefs.getString("weekly.$id.minutes", null)?.toIntOrNull() ?: 10
+            dayOfWeek(dayName)?.let { scheduleWeeklyAlarm(context, id, title, dayName, time, minutes, it) }
+        }
+        prefs.all.keys.filter { it.startsWith("activity.") && it.endsWith(".date") }.forEach { dateKey ->
+            val parts = dateKey.split('.')
+            val id = parts.getOrNull(1)?.toLongOrNull() ?: return@forEach
+            val date = prefs.getString(dateKey, null) ?: return@forEach
+            val time = prefs.getString("activity.$id.time", null) ?: return@forEach
+            val title = prefs.getString("activity.$id.title", null) ?: return@forEach
+            val minutes = prefs.getString("activity.$id.minutes", null)?.toIntOrNull() ?: 10
+            val due = parseDateTime(date, time) ?: return@forEach
+            val trigger = due - minutes * 60_000L
+            if (trigger > System.currentTimeMillis()) scheduleActivityAlarm(context, id, title, trigger)
+            else cancelActivity(context, id)
+        }
+    }
+
+    internal fun scheduleNextWeekly(context: Context, id: Long, title: String, dayName: String, time: String, minutes: Int) {
+        val day = dayOfWeek(dayName) ?: return
+        scheduleWeeklyAlarm(context, id, title, dayName, time, minutes, day)
+    }
+
+    internal fun showNotification(context: Context, id: Long, title: String, type: String) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
+        createChannel(context)
+        val openApp = PendingIntent.getActivity(
+            context, requestId("open", id),
+            Intent(context, AktivitasUtama::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val text = if (type == "weekly") "Pengingat jadwal Anda." else "Kegiatan Anda akan segera dimulai."
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openApp)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+        NotificationManagerCompat.from(context).notify(requestId(type, id), notification)
+    }
+
+    private fun scheduleWeeklyAlarm(context: Context, id: Long, title: String, dayName: String, time: String, minutes: Int, day: Int) {
+        schedule(context, requestId("schedule", id), nextWeeklyTrigger(day, time, minutes), Intent(context, ReminderReceiver::class.java).apply {
+            putExtra(EXTRA_TYPE, "weekly")
+            putExtra(EXTRA_ID, id)
+            putExtra(EXTRA_TITLE, title)
+            putExtra(EXTRA_DAY, dayName)
+            putExtra(EXTRA_TIME, time)
+            putExtra(EXTRA_MINUTES, minutes)
+        })
+    }
+
+    private fun scheduleActivityAlarm(context: Context, id: Long, title: String, trigger: Long) {
+        schedule(context, requestId("activity", id), trigger, Intent(context, ReminderReceiver::class.java).apply {
+            putExtra(EXTRA_TYPE, "activity")
+            putExtra(EXTRA_ID, id)
+            putExtra(EXTRA_TITLE, title)
+        })
+    }
+
+    private fun parseDateTime(date: String, time: String): Long? = runCatching {
+        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).parse("$date $time")?.time
+    }.getOrNull()
+
+    private fun save(context: Context, values: Map<String, String>) {
+        context.getSharedPreferences(SCHEDULES, Context.MODE_PRIVATE).edit().apply {
+            values.forEach { (key, value) -> putString(key, value) }
+        }.apply()
+    }
+
+    private fun remove(context: Context, prefix: String) {
+        val prefs = context.getSharedPreferences(SCHEDULES, Context.MODE_PRIVATE)
+        prefs.edit().apply {
+            prefs.all.keys.filter { it.startsWith(prefix) }.forEach(::remove)
+        }.apply()
+    }
+
+    private fun schedule(context: Context, requestCode: Int, time: Long, intent: Intent) {
+        val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
+        val pending = PendingIntent.getBroadcast(
+            context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pending)
+    }
+
+    private fun cancel(context: Context, requestCode: Int) {
+        val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
+        val pending = PendingIntent.getBroadcast(
+            context, requestCode, Intent(context, ReminderReceiver::class.java),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        ) ?: return
+        alarmManager.cancel(pending)
+        pending.cancel()
+    }
+
+    private fun nextWeeklyTrigger(dayOfWeek: Int, time: String, minutes: Int): Long {
+        val now = Calendar.getInstance()
+        val target = Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_WEEK, dayOfWeek)
+            val parts = time.split(':')
+            set(Calendar.HOUR_OF_DAY, parts[0].toInt())
+            set(Calendar.MINUTE, parts[1].toInt())
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            add(Calendar.MINUTE, -minutes.coerceIn(0, 1440))
+            if (!after(now)) add(Calendar.DAY_OF_YEAR, 7)
+        }
+        return target.timeInMillis
+    }
+
+    private fun dayOfWeek(day: String): Int? = when (day) {
+        "Minggu" -> Calendar.SUNDAY
+        "Senin" -> Calendar.MONDAY
+        "Selasa" -> Calendar.TUESDAY
+        "Rabu" -> Calendar.WEDNESDAY
+        "Kamis" -> Calendar.THURSDAY
+        "Jumat" -> Calendar.FRIDAY
+        "Sabtu" -> Calendar.SATURDAY
+        else -> null
+    }
+
+    private fun requestId(type: String, id: Long): Int = (("$type:$id").hashCode() and 0x7fffffff)
+
+    private fun createChannel(context: Context) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val manager = context.getSystemService(android.app.NotificationManager::class.java) ?: return
+            val channel = android.app.NotificationChannel(
+                CHANNEL_ID, "Pengingat Planify", android.app.NotificationManager.IMPORTANCE_DEFAULT
+            ).apply { description = "Pengingat jadwal dan kegiatan Planify" }
+            manager.createNotificationChannel(channel)
+        }
+    }
+}

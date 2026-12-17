@@ -1,7 +1,39 @@
-﻿plugins {
+﻿import java.util.Properties
+
+plugins {
     alias(libs.plugins.android.application)
     id("org.jetbrains.kotlin.plugin.compose")
-    id("com.google.gms.google-services")
+}
+
+val planifyLocalProperties = Properties().apply {
+    val localPropertiesFile = rootProject.file("local.properties")
+    if (localPropertiesFile.exists()) {
+        localPropertiesFile.inputStream().use(::load)
+    }
+}
+
+val planifyApiTarget = providers.gradleProperty("planifyApiTarget")
+    .orElse("emulator")
+    .get()
+    .lowercase()
+val planifyDeviceApiBaseUrl = providers.gradleProperty("planifyDeviceApiBaseUrl")
+    .orElse(planifyLocalProperties.getProperty("PLANIFY_DEVICE_API_BASE_URL").orEmpty())
+    .get()
+val planifyDebugApiBaseUrl = when (planifyApiTarget) {
+    "emulator" -> "http://10.0.2.2/planify_api/"
+    "device" -> {
+        require(planifyDeviceApiBaseUrl.startsWith("http://") || planifyDeviceApiBaseUrl.startsWith("https://")) {
+            "Set PLANIFY_DEVICE_API_BASE_URL in local.properties before building with -PplanifyApiTarget=device."
+        }
+        planifyDeviceApiBaseUrl.let { if (it.endsWith("/")) it else "$it/" }
+    }
+    else -> throw GradleException("Unknown planifyApiTarget '$planifyApiTarget'. Use emulator or device.")
+}
+val planifyReleaseApiBaseUrl = providers.gradleProperty("planifyReleaseApiBaseUrl")
+    .orElse(planifyLocalProperties.getProperty("PLANIFY_RELEASE_API_BASE_URL").orEmpty())
+    .get()
+require(planifyReleaseApiBaseUrl.isBlank() || planifyReleaseApiBaseUrl.startsWith("https://")) {
+    "PLANIFY_RELEASE_API_BASE_URL must use HTTPS."
 }
 
 android {
@@ -22,11 +54,11 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "PLANIFY_API_BASE_URL", "\"http://10.0.2.2/planify_api/\"")
+            buildConfigField("String", "PLANIFY_API_BASE_URL", "\"$planifyDebugApiBaseUrl\"")
         }
         release {
-            // Backend produksi belum ditentukan; Retrofit gagal cepat jika dipakai pada build release.
-            buildConfigField("String", "PLANIFY_API_BASE_URL", "\"\"")
+            // Keep empty until the production HTTPS domain has been configured.
+            buildConfigField("String", "PLANIFY_API_BASE_URL", "\"$planifyReleaseApiBaseUrl\"")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -68,10 +100,6 @@ dependencies {
     implementation(libs.retrofit.converter.gson)
     implementation(libs.okhttp)
     debugImplementation(libs.okhttp.logging.interceptor)
-
-    // Firebase tetap tersedia selama migrasi bertahap
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.auth)
 
     // Testing
     testImplementation(libs.junit)

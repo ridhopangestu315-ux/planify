@@ -5,12 +5,14 @@ import android.os.Bundle
 import android.view.View
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.planify.data.autentikasi.AuthRepository
 import com.example.planify.data.autentikasi.RecoveryResult
 import com.example.planify.databinding.AktivitasLupaKataSandiBinding
+import com.example.planify.inti.jaringan.LocalNetworkAccess
 import com.example.planify.inti.sesi.SessionManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +25,15 @@ class AktivitasLupaKataSandi : AppCompatActivity() {
     private lateinit var binding: AktivitasLupaKataSandiBinding
     private lateinit var repository: AuthRepository
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var pendingEmail: String? = null
+    private val localNetworkPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val email = pendingEmail
+            pendingEmail = null
+            binding.tombolKirimKode.isEnabled = true
+            if (granted && email != null) mintaOtp(email)
+            else if (email != null) tampilkanPesan("Izin jaringan lokal diperlukan untuk menghubungi server pengembangan.", true)
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,6 +60,12 @@ class AktivitasLupaKataSandi : AppCompatActivity() {
 
     private fun mintaOtp(email: String) {
         if (!binding.tombolKirimKode.isEnabled) return
+        if (LocalNetworkAccess.permissionRequired(this)) {
+            pendingEmail = email
+            binding.tombolKirimKode.isEnabled = false
+            localNetworkPermissionLauncher.launch(LocalNetworkAccess.PERMISSION)
+            return
+        }
         aturLoading(true)
         scope.launch {
             when (val result = repository.requestPasswordReset(email)) {
