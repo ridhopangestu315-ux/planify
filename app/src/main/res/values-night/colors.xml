@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dashboard_background">#0C1728</color>
+    <color name="dashboard_card">#17263D</color>
+    <color name="dashboard_primary">#173B70</color>
+    <color name="dashboard_summary">#244477</color>
+    <color name="dashboard_text_primary">#E8F1FF</color>
+    <color name="dashboard_text_secondary">#A7B5CA</color>
+    <color name="dashboard_link">#73B8FF</color>
+    <color name="dashboard_selected">#234978</color>
+</resources>

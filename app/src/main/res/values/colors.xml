@@ -2,4 +2,12 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="dashboard_background">#F3F7FD</color>
+    <color name="dashboard_card">#FFFFFFFF</color>
+    <color name="dashboard_primary">#173B70</color>
+    <color name="dashboard_summary">#244477</color>
+    <color name="dashboard_text_primary">#17345F</color>
+    <color name="dashboard_text_secondary">#74839A</color>
+    <color name="dashboard_link">#2388F5</color>
+    <color name="dashboard_selected">#D6E4FF</color>
 </resources>
