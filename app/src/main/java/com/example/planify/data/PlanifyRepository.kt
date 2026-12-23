@@ -14,6 +14,7 @@ import com.example.planify.inti.jaringan.KegiatanData
 import com.example.planify.inti.jaringan.KegiatanDto
 import com.example.planify.inti.jaringan.KegiatanListData
 import com.example.planify.inti.jaringan.KegiatanRequest
+import com.example.planify.inti.jaringan.KegiatanStatusRequest
 import com.example.planify.inti.jaringan.RetrofitClient
 import com.example.planify.inti.sesi.SessionManager
 import retrofit2.Response
@@ -39,6 +40,8 @@ class PlanifyRepository(sessionManager: SessionManager) {
     suspend fun getKegiatan(id: Long): KegiatanDto = data(api.getKegiatan(id)).kegiatan
     suspend fun createKegiatan(request: KegiatanRequest): KegiatanDto = data(api.createKegiatan(request)).kegiatan
     suspend fun updateKegiatan(id: Long, request: KegiatanRequest): KegiatanDto = data(api.updateKegiatan(id, request)).kegiatan
+    suspend fun updateKegiatanStatus(id: Long, status: String): KegiatanDto =
+        data(api.updateKegiatanStatus(id, KegiatanStatusRequest(status))).kegiatan
     suspend fun deleteKegiatan(id: Long) { data(api.deleteKegiatan(id)) }
 
     suspend fun getJadwal(hari: String? = null): List<JadwalDto> = data(api.getJadwal(hari)).jadwal

@@ -204,15 +204,7 @@ class AktivitasUtama : AppCompatActivity() {
     private fun ubahStatusKegiatan(item: KegiatanDto, selesai: Boolean) {
         activityScope.launch {
             try {
-                repository.updateKegiatan(item.id, KegiatanRequest(
-                    judul = item.judul,
-                    deskripsi = item.deskripsi.orEmpty(),
-                    tanggal = item.tanggal,
-                    waktu = item.waktu,
-                    kategori = item.kategori.orEmpty(),
-                    prioritas = item.prioritas,
-                    status = if (selesai) "Selesai" else "Pending"
-                ))
+                repository.updateKegiatanStatus(item.id, if (selesai) "Selesai" else "Pending")
                 muatRingkasan()
             } catch (e: CancellationException) {
                 throw e

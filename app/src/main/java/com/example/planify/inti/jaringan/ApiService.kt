@@ -46,6 +46,8 @@ interface ApiService {
     suspend fun createKegiatan(@Body request: KegiatanRequest): Response<ApiResponse<KegiatanData>>
     @PUT("api/kegiatan/{id}")
     suspend fun updateKegiatan(@Path("id") id: Long, @Body request: KegiatanRequest): Response<ApiResponse<KegiatanData>>
+    @PUT("api/kegiatan/{id}")
+    suspend fun updateKegiatanStatus(@Path("id") id: Long, @Body request: KegiatanStatusRequest): Response<ApiResponse<KegiatanData>>
     @DELETE("api/kegiatan/{id}")
     suspend fun deleteKegiatan(@Path("id") id: Long): Response<ApiResponse<Map<String, String>>>
 

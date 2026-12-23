@@ -102,6 +102,10 @@ data class KegiatanRequest(
     @SerializedName("status") val status: String = "Pending"
 )
 
+data class KegiatanStatusRequest(
+    @SerializedName("status") val status: String
+)
+
 data class JadwalDto(
     @SerializedName("id") val id: Long,
     @SerializedName("nama_jadwal") val namaJadwal: String,
