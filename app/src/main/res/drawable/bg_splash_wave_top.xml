@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="412dp"
+    android:height="190dp"
+    android:viewportWidth="412"
+    android:viewportHeight="190">
+
+    <!-- Softest outer wave sweeping across top-left -->
+    <path
+        android:pathData="M0,0 L412,0 L412,18 C342,38 286,10 218,52 C148,95 96,158 0,174 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="210"
+                android:endY="170"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#DCEEFF" android:offset="0.0" />
+                <item android:color="#EEF6FF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Mid sky-blue flowing wave -->
+    <path
+        android:pathData="M0,0 L318,0 C268,36 226,40 166,78 C108,114 66,138 0,148 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="240"
+                android:endY="120"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#9FD2FF" android:offset="0.0" />
+                <item android:color="#CFE8FF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Upper-left accent ribbon wave -->
+    <path
+        android:pathData="M0,0 L248,0 C198,28 148,66 86,84 C48,95 22,90 0,80 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="230"
+                android:endY="40"
+                android:startX="0"
+                android:startY="60"
+                android:type="linear">
+                <item android:color="#64B8FF" android:offset="0.0" />
+                <item android:color="#B4DCFF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle inner highlight crest -->
+    <path
+        android:pathData="M0,0 L166,0 C128,22 78,42 0,46 Z"
+        android:fillColor="#40FFFFFF" />
+</vector>

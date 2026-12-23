@@ -6,71 +6,120 @@
     android:layout_height="match_parent"
     android:background="#F7FAFF">
 
-    <!-- Logo / Title -->
-    <TextView
-        android:id="@+id/teksJudulSplash"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Planify"
-        android:textColor="#0F172A"
-        android:textSize="36sp"
-        android:textStyle="bold"
+    <!-- Top decorative light-blue wave -->
+    <ImageView
+        android:id="@+id/gelombangAtas"
+        android:layout_width="0dp"
+        android:layout_height="176dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/bg_splash_wave_top"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- Bottom decorative light-blue wave -->
+    <ImageView
+        android:id="@+id/gelombangBawah"
+        android:layout_width="0dp"
+        android:layout_height="148dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/bg_splash_wave_bottom"
         app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <!-- Center brand section: borderless halo + logo + title + tagline -->
+    <LinearLayout
+        android:id="@+id/kontenMerek"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="24dp"
+        app:layout_constraintBottom_toTopOf="@id/areaLoading"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.4" />
+        app:layout_constraintVertical_bias="0.52">
 
-    <TextView
-        android:id="@+id/teksSubjudulSplash"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:text="Study Planner"
-        android:textColor="#64748B"
-        android:textSize="15sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/teksJudulSplash" />
+        <FrameLayout
+            android:id="@+id/wadahLogoSplash"
+            android:layout_width="216dp"
+            android:layout_height="216dp"
+            android:background="@drawable/bg_splash_logo_halo"
+            android:padding="16dp">
 
-    <!-- Loading Area -->
+            <ImageView
+                android:id="@+id/logoSplash"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_gravity="center"
+                android:adjustViewBounds="true"
+                android:background="@android:color/transparent"
+                android:contentDescription="@string/app_name"
+                android:scaleType="fitCenter"
+                android:src="@drawable/planify_logo" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/teksJudulSplash"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:fontFamily="sans-serif"
+            android:letterSpacing="-0.01"
+            android:text="Planify"
+            android:textColor="#12366B"
+            android:textSize="42sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Bottom connection status + rounded gradient progress bar + percentage -->
     <LinearLayout
+        android:id="@+id/areaLoading"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="32dp"
-        android:layout_marginEnd="32dp"
-        android:layout_marginBottom="64dp"
-        android:gravity="center"
+        android:layout_marginHorizontal="36dp"
+        android:layout_marginBottom="92dp"
+        android:gravity="center_horizontal"
         android:orientation="vertical"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintWidth_max="360dp">
 
         <TextView
+            android:id="@+id/teksStatusSplash"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Menyiapkan Planify..."
-            android:textColor="#0F172A"
-            android:textSize="14sp" />
+            android:fontFamily="sans-serif-medium"
+            android:text="Menghubungkan ke server..."
+            android:textColor="#12366B"
+            android:textSize="15sp" />
 
         <ProgressBar
             android:id="@+id/progressBarSplash"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="8dp"
-            android:layout_marginTop="12dp"
-            android:indeterminate="true"
-            android:progressTint="#2563EB" />
+            android:layout_height="10dp"
+            android:layout_marginTop="16dp"
+            android:indeterminate="false"
+            android:indeterminateTint="#1E96FC"
+            android:max="100"
+            android:progress="0"
+            android:progressDrawable="@drawable/bg_splash_progress" />
 
         <TextView
             android:id="@+id/teksPersentase"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:text="Memuat..."
-            android:textColor="#2563EB"
-            android:textSize="15sp"
+            android:layout_marginTop="12dp"
+            android:fontFamily="sans-serif"
+            android:text="0%"
+            android:textColor="#1482EA"
+            android:textSize="16sp"
             android:textStyle="bold" />
     </LinearLayout>
-
 </androidx.constraintlayout.widget.ConstraintLayout>
