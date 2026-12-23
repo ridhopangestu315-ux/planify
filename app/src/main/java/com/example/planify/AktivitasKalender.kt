@@ -152,7 +152,9 @@ class AktivitasKalender : AppCompatActivity() {
 
     private fun buka(activity: Class<*>) {
         startActivity(Intent(this, activity).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        overridePendingTransition(0, 0)
         finish()
+        overridePendingTransition(0, 0)
     }
 
     override fun onDestroy() {

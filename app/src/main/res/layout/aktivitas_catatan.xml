@@ -232,7 +232,10 @@
                 android:contentDescription="Beranda" />
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
+                android:gravity="center"
+                android:maxLines="1"
+                android:ellipsize="end"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="Beranda"
@@ -257,7 +260,10 @@
                 android:contentDescription="Jadwal" />
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
+                android:gravity="center"
+                android:maxLines="1"
+                android:ellipsize="end"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="Jadwal"
@@ -280,10 +286,14 @@
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:src="@drawable/ic_note"
+                app:tint="#294A78"
                 android:contentDescription="Catatan" />
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
+                android:gravity="center"
+                android:maxLines="1"
+                android:ellipsize="end"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="Catatan"
@@ -309,7 +319,10 @@
                 android:contentDescription="Kegiatan" />
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
+                android:gravity="center"
+                android:maxLines="1"
+                android:ellipsize="end"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="Kegiatan"
@@ -334,7 +347,10 @@
                 android:contentDescription="Kalender" />
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
+                android:gravity="center"
+                android:maxLines="1"
+                android:ellipsize="end"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="Kalender"

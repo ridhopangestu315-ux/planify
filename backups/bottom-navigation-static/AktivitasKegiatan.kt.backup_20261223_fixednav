@@ -1,0 +1,250 @@
+﻿package com.example.planify
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.planify.data.ApiHttpFailure
+import com.example.planify.data.PlanifyRepository
+import com.example.planify.databinding.AktivitasKegiatanBinding
+import com.example.planify.inti.jaringan.KegiatanDto
+import com.example.planify.inti.jaringan.KegiatanRequest
+import com.example.planify.inti.notifikasi.ReminderScheduler
+import com.example.planify.inti.sesi.SessionManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Locale
+
+class AktivitasKegiatan : AppCompatActivity() {
+    private lateinit var binding: AktivitasKegiatanBinding
+    private lateinit var adaptorKegiatan: AdaptorKegiatan
+    private lateinit var repository: PlanifyRepository
+    private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var daftarKegiatan = emptyList<ModelKegiatan>()
+    private var filterAktif = "Semua"
+    private var sudahMemintaIzinNotifikasi = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        binding = AktivitasKegiatanBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        repository = PlanifyRepository(SessionManager(this))
+        ViewCompat.setOnApplyWindowInsetsListener(binding.mainKegiatan) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        aturRecyclerView()
+        aturFilter()
+        aturNavigasi()
+        binding.tombolTambahKegiatan.setOnClickListener {
+            startActivity(Intent(this, AktivitasFormTambahKegiatan::class.java))
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        muatKegiatan()
+    }
+
+    private fun aturRecyclerView() {
+        adaptorKegiatan = AdaptorKegiatan(
+            emptyList(),
+            ketikaCheckboxDiubah = { kegiatan, selesai -> ubahStatus(kegiatan, selesai) },
+            ketikaItemDitekan = { bukaForm(it) },
+            ketikaItemDitekanLama = { konfirmasiHapus(it) }
+        )
+        binding.recyclerViewKegiatan.layoutManager = LinearLayoutManager(this)
+        binding.recyclerViewKegiatan.adapter = adaptorKegiatan
+    }
+
+    private fun aturFilter() {
+        binding.filterSemuaKegiatan.setOnClickListener { pilihFilter(0, "Semua") }
+        binding.filterPendingKegiatan.setOnClickListener { pilihFilter(1, "Pending") }
+        binding.filterSelesaiKegiatan.setOnClickListener { pilihFilter(2, "Selesai") }
+        aturTombolFilter(0)
+    }
+
+    private fun pilihFilter(index: Int, value: String) {
+        filterAktif = value
+        aturTombolFilter(index)
+        terapkanFilter()
+    }
+
+    private fun aturTombolFilter(index: Int) {
+        val buttons = listOf(binding.filterSemuaKegiatan, binding.filterPendingKegiatan, binding.filterSelesaiKegiatan)
+        buttons.forEachIndexed { i, button ->
+            val selected = i == index
+            button.setBackgroundResource(if (selected) R.drawable.latar_filter_aktif else R.drawable.latar_filter_tidak_aktif)
+            button.setTextColor(if (selected) Color.WHITE else Color.parseColor("#71819A"))
+        }
+    }
+
+    private fun muatKegiatan() {
+        binding.tombolTambahKegiatan.isEnabled = false
+        activityScope.launch {
+            try {
+                val apiActivities = repository.getKegiatan()
+                val preferences = getSharedPreferences("PlanifyPrefs", MODE_PRIVATE)
+                val remindersEnabled = preferences.getBoolean("notif_kegiatan_aktif", true)
+                val minutesBefore = when (preferences.getString("notif_kegiatan_waktu", "10 menit sebelum")) {
+                    "5 menit sebelum" -> 5
+                    "30 menit sebelum" -> 30
+                    "1 jam sebelum" -> 60
+                    else -> 10
+                }
+                apiActivities.forEach { item ->
+                    if (remindersEnabled && item.status == "Pending") {
+                        ReminderScheduler.scheduleActivity(this@AktivitasKegiatan, item, minutesBefore)
+                    } else {
+                        ReminderScheduler.cancelActivity(this@AktivitasKegiatan, item.id)
+                    }
+                }
+                if (remindersEnabled && Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+                    !sudahMemintaIzinNotifikasi
+                ) {
+                    sudahMemintaIzinNotifikasi = true
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 702)
+                }
+                daftarKegiatan = apiActivities.map(::keModel)
+                terapkanFilter()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiHttpFailure) {
+                tampilkanError("Kegiatan gagal dimuat (HTTP ${e.statusCode}).")
+            } catch (_: Exception) {
+                tampilkanError("Kegiatan tidak dapat dimuat. Periksa koneksi dan sesi akun.")
+            } finally {
+                binding.tombolTambahKegiatan.isEnabled = true
+            }
+        }
+    }
+
+    private fun keModel(dto: KegiatanDto): ModelKegiatan {
+        val formattedDate = runCatching {
+            val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(dto.tanggal)
+            parsed?.let { SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")).format(it) } ?: dto.tanggal
+        }.getOrDefault(dto.tanggal)
+        return ModelKegiatan(
+            idKegiatan = dto.id.toString(),
+            namaKegiatan = dto.judul,
+            deskripsiKegiatan = dto.deskripsi.orEmpty(),
+            tanggalKegiatan = formattedDate,
+            statusKegiatan = dto.status,
+            sudahSelesai = dto.status == "Selesai",
+            waktuKegiatan = dto.waktu.orEmpty(),
+            kategori = dto.kategori.orEmpty(),
+            prioritas = dto.prioritas
+        )
+    }
+
+    private fun terapkanFilter() {
+        val filtered = when (filterAktif) {
+            "Pending" -> daftarKegiatan.filter { !it.sudahSelesai }
+            "Selesai" -> daftarKegiatan.filter { it.sudahSelesai }
+            else -> daftarKegiatan
+        }
+        adaptorKegiatan.perbaruiData(filtered)
+        binding.teksJumlahTugasAktif.text = "${daftarKegiatan.count { !it.sudahSelesai }} tugas aktif"
+        binding.tataLetakKosongKegiatan.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        binding.recyclerViewKegiatan.visibility = if (filtered.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun bukaForm(item: ModelKegiatan) {
+        startActivity(Intent(this, AktivitasFormTambahKegiatan::class.java).putExtra("kegiatan_id", item.idKegiatan.toLong()))
+    }
+
+    private fun ubahStatus(item: ModelKegiatan, selesai: Boolean) {
+        activityScope.launch {
+            try {
+                val apiItem = repository.getKegiatan(item.idKegiatan.toLong())
+                repository.updateKegiatan(
+                    apiItem.id,
+                    KegiatanRequest(
+                        judul = apiItem.judul,
+                        deskripsi = apiItem.deskripsi.orEmpty(),
+                        tanggal = apiItem.tanggal,
+                        waktu = apiItem.waktu,
+                        kategori = apiItem.kategori.orEmpty(),
+                        prioritas = apiItem.prioritas,
+                        status = if (selesai) "Selesai" else "Pending"
+                    )
+                )
+                muatKegiatan()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiHttpFailure) {
+                tampilkanError("Status tidak dapat diperbarui (HTTP ${e.statusCode}).")
+                muatKegiatan()
+            } catch (_: Exception) {
+                tampilkanError("Status tidak dapat diperbarui. Periksa koneksi.")
+                muatKegiatan()
+            }
+        }
+    }
+
+    private fun konfirmasiHapus(item: ModelKegiatan) {
+        AlertDialog.Builder(this)
+            .setTitle("Hapus kegiatan?")
+            .setMessage("Kegiatan ini akan dihapus dari akun Anda.")
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Hapus") { _, _ -> hapusKegiatan(item) }
+            .show()
+    }
+
+    private fun hapusKegiatan(item: ModelKegiatan) {
+        activityScope.launch {
+            try {
+                repository.deleteKegiatan(item.idKegiatan.toLong())
+                ReminderScheduler.cancelActivity(this@AktivitasKegiatan, item.idKegiatan.toLong())
+                Toast.makeText(this@AktivitasKegiatan, "Kegiatan dihapus.", Toast.LENGTH_SHORT).show()
+                muatKegiatan()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiHttpFailure) {
+                tampilkanError("Kegiatan gagal dihapus (HTTP ${e.statusCode}).")
+            } catch (_: Exception) {
+                tampilkanError("Kegiatan gagal dihapus. Periksa koneksi.")
+            }
+        }
+    }
+
+    private fun aturNavigasi() {
+        binding.menuBerandaKegiatan.setOnClickListener { buka(AktivitasUtama::class.java) }
+        binding.menuJadwalKegiatan.setOnClickListener { buka(AktivitasJadwal::class.java) }
+        binding.menuCatatanKegiatan.setOnClickListener { buka(AktivitasCatatan::class.java) }
+        binding.menuKegiatanKegiatan.setOnClickListener {}
+        binding.menuKalenderKegiatan.setOnClickListener { buka(AktivitasKalender::class.java) }
+    }
+
+    private fun buka(activity: Class<*>) {
+        startActivity(Intent(this, activity).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        finish()
+    }
+
+    private fun tampilkanError(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    override fun onDestroy() {
+        activityScope.cancel()
+        super.onDestroy()
+    }
+}
