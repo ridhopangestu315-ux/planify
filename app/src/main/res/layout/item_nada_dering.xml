@@ -1,48 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/barisNadaBawaan"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="@android:color/transparent"
+    android:gravity="center_vertical"
     android:paddingHorizontal="16dp"
-    android:paddingVertical="12dp"
-    android:gravity="center_vertical">
+    android:paddingVertical="12dp">
 
     <ImageView
         android:id="@+id/ikonRadio"
         android:layout_width="24dp"
         android:layout_height="24dp"
+        android:layout_alignParentStart="true"
         android:layout_centerVertical="true"
-        android:src="@drawable/ic_radio_unchecked"
-        android:contentDescription="Radio" />
+        android:contentDescription="Radio"
+        android:src="@drawable/ic_radio_unchecked" />
 
     <FrameLayout
         android:id="@+id/tombolPlay"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:layout_centerVertical="true"
         android:layout_marginStart="16dp"
         android:layout_toEndOf="@id/ikonRadio"
         android:background="@drawable/latar_kotak_ikon_biru">
 
         <ImageView
+            android:id="@+id/ikonPlayNada"
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:layout_gravity="center"
-            android:src="@drawable/ic_play_arrow"
-            android:contentDescription="Play" />
+            android:contentDescription="Putar nada"
+            android:src="@drawable/ic_play_arrow" />
     </FrameLayout>
-
-    <TextView
-        android:id="@+id/teksNamaNada"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_centerVertical="true"
-        android:layout_marginStart="16dp"
-        android:layout_toEndOf="@id/tombolPlay"
-        android:layout_toStartOf="@id/ikonEqualizer"
-        android:text="Default (Planify)"
-        android:textColor="#172443"
-        android:textSize="15sp"
-        android:textStyle="bold" />
 
     <ImageView
         android:id="@+id/ikonEqualizer"
@@ -50,8 +41,21 @@
         android:layout_height="24dp"
         android:layout_alignParentEnd="true"
         android:layout_centerVertical="true"
+        android:contentDescription="Sedang diputar"
         android:src="@drawable/ic_equalizer"
-        android:visibility="gone"
-        android:contentDescription="Equalizer" />
+        android:visibility="gone" />
 
+    <TextView
+        android:id="@+id/teksNamaNada"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_centerVertical="true"
+        android:layout_marginStart="112dp"
+        android:layout_marginEnd="40dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Default (Planify)"
+        android:textColor="#101B3C"
+        android:textSize="15sp"
+        android:textStyle="bold" />
 </RelativeLayout>

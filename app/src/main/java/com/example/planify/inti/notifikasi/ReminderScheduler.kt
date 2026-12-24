@@ -2,6 +2,7 @@ package com.example.planify.inti.notifikasi
 
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.media.AudioAttributes
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -141,14 +142,16 @@ object ReminderScheduler {
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) return
-        createChannel(context)
+        val tone = if (type == "weekly") ScheduleToneSettings.selected(context) else null
+        val channelId = if (tone != null) ScheduleToneSettings.channelId(context, tone) else CHANNEL_ID
+        createChannel(context, channelId, tone?.uri)
         val openApp = PendingIntent.getActivity(
             context, requestId("open", id),
             Intent(context, AktivitasUtama::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val text = if (type == "weekly") "Pengingat jadwal Anda." else "Kegiatan Anda akan segera dimulai."
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notificationBuilder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
@@ -156,7 +159,8 @@ object ReminderScheduler {
             .setContentIntent(openApp)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .build()
+        if (Build.VERSION.SDK_INT < 26 && tone != null) notificationBuilder.setSound(tone.uri)
+        val notification = notificationBuilder.build()
         NotificationManagerCompat.from(context).notify(requestId(type, id), notification)
     }
 
@@ -252,12 +256,20 @@ object ReminderScheduler {
     private fun requestId(type: String, id: Long, suffix: String = ""): Int =
         ((if (suffix.isEmpty()) "$type:$id" else "$type:$id:$suffix").hashCode() and 0x7fffffff)
 
-    private fun createChannel(context: Context) {
+    private fun createChannel(context: Context, channelId: String, soundUri: Uri?) {
         if (Build.VERSION.SDK_INT >= 26) {
             val manager = context.getSystemService(android.app.NotificationManager::class.java) ?: return
+            if (manager.getNotificationChannel(channelId) != null) return
             val channel = android.app.NotificationChannel(
-                CHANNEL_ID, "Pengingat Planify", android.app.NotificationManager.IMPORTANCE_DEFAULT
-            ).apply { description = "Pengingat jadwal dan kegiatan Planify" }
+                channelId,
+                if (channelId == CHANNEL_ID) "Pengingat Planify" else "Nada Jadwal Planify",
+                android.app.NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Pengingat Planify. Ubah suara melalui pengaturan notifikasi Android."
+                if (soundUri != null) {
+                    setSound(soundUri, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+                }
+            }
             manager.createNotificationChannel(channel)
         }
     }

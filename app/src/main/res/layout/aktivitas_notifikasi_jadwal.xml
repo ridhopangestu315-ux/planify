@@ -12,9 +12,8 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingHorizontal="24dp"
-        android:paddingBottom="36dp">
+        android:paddingBottom="32dp">
 
-        <!-- HEADER -->
         <RelativeLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -26,8 +25,8 @@
                 android:layout_width="40dp"
                 android:layout_height="40dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_arrow_back"
-                android:contentDescription="Kembali" />
+                android:contentDescription="Kembali"
+                android:src="@drawable/ic_arrow_back" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -39,35 +38,32 @@
                 android:textStyle="bold" />
         </RelativeLayout>
 
-        <!-- KARTU INFORMASI NADA DERING -->
         <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
             app:cardBackgroundColor="#FFFFFF"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="1dp"
-            app:strokeColor="#E3EAF5"
-            app:strokeWidth="1dp">
+            app:cardCornerRadius="20dp"
+            app:cardElevation="1dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="16dp">
+                android:padding="20dp">
 
                 <FrameLayout
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
                     android:background="@drawable/latar_kotak_ikon_biru">
 
                     <ImageView
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
                         android:layout_gravity="center"
-                        android:src="@drawable/ic_bell"
-                        android:contentDescription="Lonjeng" />
+                        android:contentDescription="Lonceng"
+                        android:src="@drawable/ic_bell" />
                 </FrameLayout>
 
                 <LinearLayout
@@ -81,236 +77,101 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Nada Dering"
-                        android:textColor="#172443"
-                        android:textSize="16sp"
+                        android:textColor="#101B3C"
+                        android:textSize="18sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
+                        android:layout_marginTop="3dp"
                         android:text="Atur nada dering untuk pengingat jadwal"
-                        android:textColor="#64748B"
-                        android:textSize="13sp" />
+                        android:textColor="#5B6478"
+                        android:textSize="14sp" />
                 </LinearLayout>
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 
-        <!-- DAFTAR NADA DERING (KARTU) -->
         <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             app:cardBackgroundColor="#FFFFFF"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="1dp"
-            app:strokeColor="#E3EAF5"
-            app:strokeWidth="1dp">
+            app:cardCornerRadius="20dp"
+            app:cardElevation="1dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingVertical="8dp">
-
-                <!-- 1. Default (Planify) -->
-                <include
-                    android:id="@+id/opsiNada1"
-                    layout="@layout/item_nada_dering" />
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:background="#F1F5F9" />
-
-                <!-- 2. Notification 1 -->
-                <include
-                    android:id="@+id/opsiNada2"
-                    layout="@layout/item_nada_dering" />
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:background="#F1F5F9" />
-
-                <!-- 3. Notification 2 -->
-                <include
-                    android:id="@+id/opsiNada3"
-                    layout="@layout/item_nada_dering" />
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:background="#F1F5F9" />
-
-                <!-- 4. Notification 3 -->
-                <include
-                    android:id="@+id/opsiNada4"
-                    layout="@layout/item_nada_dering" />
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:background="#F1F5F9" />
-
-                <!-- 5. Alarm Ring -->
-                <include
-                    android:id="@+id/opsiNada5"
-                    layout="@layout/item_nada_dering" />
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:background="#F1F5F9" />
-
-                <!-- 6. Gentle Bell -->
-                <include
-                    android:id="@+id/opsiNada6"
-                    layout="@layout/item_nada_dering" />
-
-            </LinearLayout>
-        </androidx.cardview.widget.CardView>
-
-        <!-- BAGIAN NADA DERING KUSTOM -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="Nada Dering Kustom"
-            android:textColor="#172443"
-            android:textSize="18sp"
-            android:textStyle="bold" />
-
-        <androidx.cardview.widget.CardView
-            android:id="@+id/kartuPilihAudio"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:cardBackgroundColor="#FFFFFF"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="1dp"
-            app:strokeColor="#E3EAF5"
-            app:strokeWidth="1dp">
-
-            <RelativeLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:padding="16dp">
-
-                <FrameLayout
-                    android:id="@+id/iconMusic"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
-                    android:layout_centerVertical="true"
-                    android:background="@drawable/latar_kotak_ikon_biru">
-
-                    <ImageView
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
-                        android:layout_gravity="center"
-                        android:src="@drawable/ic_music_note"
-                        android:contentDescription="Musik" />
-                </FrameLayout>
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="12dp">
 
                 <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_centerVertical="true"
-                    android:layout_marginStart="16dp"
-                    android:layout_toEndOf="@id/iconMusic"
-                    android:layout_toStartOf="@id/arrowAudio"
-                    android:orientation="vertical">
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="12dp">
 
                     <TextView
-                        android:id="@+id/teksPilihAudio"
-                        android:layout_width="wrap_content"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:text="Pilih file audio"
-                        android:textColor="#172443"
-                        android:textSize="15sp"
+                        android:layout_weight="1"
+                        android:text="Pilih Nada Dering"
+                        android:textColor="#101B3C"
+                        android:textSize="18sp"
                         android:textStyle="bold" />
 
                     <TextView
-                        android:id="@+id/teksFormatAudio"
+                        android:id="@+id/tombolPratinjau"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="MP3, M4A, WAV (maks. 10 MB)"
-                        android:textColor="#64748B"
-                        android:textSize="12sp" />
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:padding="8dp"
+                        android:text="Pratinjau"
+                        android:textColor="#3978D4"
+                        android:textSize="14sp" />
+
+                    <ImageView
+                        android:id="@+id/ikonPratinjau"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:contentDescription="Pratinjau nada"
+                        android:src="@drawable/ic_play_arrow" />
                 </LinearLayout>
 
-                <ImageView
-                    android:id="@+id/arrowAudio"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_alignParentEnd="true"
-                    android:layout_centerVertical="true"
-                    android:src="@drawable/ic_chevron_right"
-                    android:contentDescription="Panah" />
-            </RelativeLayout>
+                <include android:id="@+id/opsiNada1" layout="@layout/item_nada_dering" />
+                <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginHorizontal="16dp" android:background="#E9EDF5" />
+                <include android:id="@+id/opsiNada2" layout="@layout/item_nada_dering" />
+                <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginHorizontal="16dp" android:background="#E9EDF5" />
+                <include android:id="@+id/opsiNada3" layout="@layout/item_nada_dering" />
+                <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginHorizontal="16dp" android:background="#E9EDF5" />
+                <include android:id="@+id/opsiNada4" layout="@layout/item_nada_dering" />
+                <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginHorizontal="16dp" android:background="#E9EDF5" />
+                <include android:id="@+id/opsiNada5" layout="@layout/item_nada_dering" />
+                <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginHorizontal="16dp" android:background="#E9EDF5" />
+                <include android:id="@+id/opsiNada6" layout="@layout/item_nada_dering" />
+                <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginHorizontal="16dp" android:background="#E9EDF5" />
+                <include android:id="@+id/opsiNadaCustom" layout="@layout/item_nada_custom" />
+
+                <Button
+                    android:id="@+id/tombolSimpanNotifikasi"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginHorizontal="12dp"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginBottom="8dp"
+                    android:backgroundTint="#173F73"
+                    android:text="@string/simpan"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+            </LinearLayout>
         </androidx.cardview.widget.CardView>
-
-        <!-- VOLUME NOTIFIKASI -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:src="@drawable/ic_volume"
-                android:contentDescription="Volume" />
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:layout_weight="1"
-                android:text="Volume Notifikasi"
-                android:textColor="#172443"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/teksPersentaseVolume"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="70%"
-                android:textColor="#172443"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <SeekBar
-            android:id="@+id/sliderVolume"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:max="100"
-            android:progress="70"
-            android:progressTint="#3B82F6"
-            android:thumbTint="#3B82F6" />
-
-        <Space
-            android:layout_width="match_parent"
-            android:layout_height="32dp" />
-
-        <!-- TOMBOL SIMPAN -->
-        <Button
-            android:id="@+id/tombolSimpanNotifikasi"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:backgroundTint="#172443"
-            android:text="Simpan"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            app:cornerRadius="12dp" />
-
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

@@ -55,7 +55,7 @@ class AktivitasJadwal : AppCompatActivity() {
             startActivity(Intent(this, AktivitasFormTambahJadwal::class.java).putExtra("hari", hariTerpilih))
         }
         binding.bingkaiProfilJadwal.setOnClickListener { startActivity(Intent(this, AktivitasProfil::class.java)) }
-        binding.bingkaiNotifikasi.setOnClickListener { startActivity(Intent(this, AktivitasPengaturanNotifikasi::class.java)) }
+        binding.bingkaiNotifikasi.setOnClickListener { startActivity(Intent(this, AktivitasNotifikasiJadwal::class.java)) }
         aturNavigasiBawah()
     }
 
