@@ -1,6 +1,8 @@
 ﻿package com.example.planify.inti.jaringan
 
 import com.google.gson.annotations.SerializedName
+import com.google.gson.JsonElement
+import com.google.gson.JsonNull
 
 data class RegisterRequest(
     @SerializedName("nama") val nama: String,
@@ -109,19 +111,33 @@ data class KegiatanStatusRequest(
 data class JadwalDto(
     @SerializedName("id") val id: Long,
     @SerializedName("nama_jadwal") val namaJadwal: String,
+    @SerializedName("keterangan") val keterangan: String? = null,
     @SerializedName("hari") val hari: String,
+    @SerializedName("hari_hari") val hariHari: List<String>? = null,
     @SerializedName("jam_mulai") val jamMulai: String,
     @SerializedName("jam_selesai") val jamSelesai: String? = null,
     @SerializedName("pengingat_aktif") val pengingatAktif: Int = 0,
     @SerializedName("pengingat_menit") val pengingatMenit: Int = 10
-)
+) {
+    val hariAktif: List<String>
+        get() {
+            val canonical = daftarHariJadwal.filter { it in hariHari.orEmpty() }
+            if (canonical.isNotEmpty()) return canonical
+            return if (hari == "Setiap Hari") daftarHariJadwal else listOf(hari)
+        }
+}
+
+val daftarHariJadwal = listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 data class JadwalListData(@SerializedName("jadwal") val jadwal: List<JadwalDto>)
 data class JadwalData(@SerializedName("jadwal") val jadwal: JadwalDto)
 data class JadwalRequest(
     @SerializedName("nama_jadwal") val namaJadwal: String,
+    @SerializedName("keterangan") val keterangan: String? = null,
     @SerializedName("hari") val hari: String,
+    @SerializedName("hari_hari") val hariHari: List<String>? = null,
     @SerializedName("jam_mulai") val jamMulai: String,
-    @SerializedName("jam_selesai") val jamSelesai: String? = null,
+    // JsonNull ensures PUT sends an explicit null so legacy end times are cleared.
+    @SerializedName("jam_selesai") val jamSelesai: JsonElement = JsonNull.INSTANCE,
     @SerializedName("pengingat_aktif") val pengingatAktif: Boolean = false,
     @SerializedName("pengingat_menit") val pengingatMenit: Int = 10
 )

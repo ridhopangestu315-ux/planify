@@ -236,7 +236,11 @@ class AktivitasUtama : AppCompatActivity() {
     }
 
     private fun waktuJadwalBerikut(item: JadwalDto, now: Date): Date? {
-        val day = when (item.hari.trim().lowercase(localeIndonesia)) {
+        return item.hariAktif.mapNotNull { dayName -> waktuJadwalPadaHari(dayName, item.jamMulai, now) }.minOrNull()
+    }
+
+    private fun waktuJadwalPadaHari(dayName: String, timeValue: String, now: Date): Date? {
+        val day = when (dayName.trim().lowercase(localeIndonesia)) {
             "senin" -> Calendar.MONDAY
             "selasa" -> Calendar.TUESDAY
             "rabu" -> Calendar.WEDNESDAY
@@ -246,7 +250,7 @@ class AktivitasUtama : AppCompatActivity() {
             "minggu" -> Calendar.SUNDAY
             else -> return null
         }
-        val time = item.jamMulai.split(":")
+        val time = timeValue.split(":")
         val hour = time.getOrNull(0)?.toIntOrNull() ?: return null
         val minute = time.getOrNull(1)?.take(2)?.toIntOrNull() ?: return null
         val calendar = Calendar.getInstance().apply {

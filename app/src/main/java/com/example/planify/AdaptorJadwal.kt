@@ -1,9 +1,10 @@
 package com.example.planify
 
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import android.widget.ImageButton
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.example.planify.inti.jaringan.JadwalDto
 import java.util.Locale
@@ -14,12 +15,16 @@ class AdaptorJadwal(
     private val onLongClick: (JadwalDto) -> Unit
 ) : RecyclerView.Adapter<AdaptorJadwal.JadwalViewHolder>() {
     class JadwalViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        val title: TextView = view.findViewById(android.R.id.text1)
-        val subtitle: TextView = view.findViewById(android.R.id.text2)
+        val title: TextView = view.findViewById(R.id.teksNamaJadwalItem)
+        val subtitle: TextView = view.findViewById(R.id.teksInfoJadwalItem)
+        val time: TextView = view.findViewById(R.id.teksInfoWaktuJadwalItem)
+        val reminderRow: View = view.findViewById(R.id.barisPengingatJadwalItem)
+        val edit: ImageButton = view.findViewById(R.id.tombolEditJadwalItem)
+        val delete: ImageButton = view.findViewById(R.id.tombolHapusJadwalItem)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): JadwalViewHolder {
-        val view = LayoutInflater.from(parent.context).inflate(android.R.layout.simple_list_item_2, parent, false)
+        val view = android.view.LayoutInflater.from(parent.context).inflate(R.layout.item_kartu_jadwal, parent, false)
         return JadwalViewHolder(view)
     }
 
@@ -27,10 +32,15 @@ class AdaptorJadwal(
         val item = items[position]
         holder.title.text = item.namaJadwal
         val end = item.jamSelesai?.take(5)?.let { "– $it" }.orEmpty()
-        val reminder = if (item.pengingatAktif != 0) " • pengingat ${item.pengingatMenit} menit" else ""
-        holder.subtitle.text = "${item.jamMulai.take(5)} $end$reminder"
+        holder.time.text = "${item.jamMulai.take(5)} $end"
+        val keterangan = item.keterangan?.trim().orEmpty()
+        holder.subtitle.text = keterangan
+        holder.reminderRow.visibility = if (keterangan.isEmpty()) View.GONE else View.VISIBLE
+        holder.title.setTextColor(ContextCompat.getColor(holder.itemView.context, R.color.dashboard_text_primary))
+        holder.subtitle.setTextColor(ContextCompat.getColor(holder.itemView.context, R.color.dashboard_text_secondary))
         holder.itemView.setOnClickListener { onClick(item) }
-        holder.itemView.setOnLongClickListener { onLongClick(item); true }
+        holder.edit.setOnClickListener { onClick(item) }
+        holder.delete.setOnClickListener { onLongClick(item) }
     }
 
     override fun getItemCount(): Int = items.size

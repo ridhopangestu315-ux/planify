@@ -30,6 +30,7 @@
                 android:contentDescription="Kembali" />
 
             <TextView
+                android:id="@+id/teksJudulFormJadwal"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_centerInParent="true"
@@ -88,417 +89,330 @@
             android:textSize="14sp"
             android:textStyle="bold" />
 
-        <!-- Baris 1 Hari (4 tombol) -->
+        <!-- Baris 1 pilihan hari -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:orientation="horizontal"
             android:weightSum="4">
-
+            <LinearLayout
+                android:id="@+id/pillSetiapHari"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="2dp"
+                android:layout_weight="1"
+                android:background="@drawable/latar_hari_form_terpilih"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="3dp">
+                <TextView
+                    android:id="@+id/teksSetiapHari"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="9sp"
+                    android:autoSizeMaxTextSize="12sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:text="Setiap Hari"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold" />
+                <ImageView
+                    android:id="@+id/centangSetiapHari"
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:layout_marginStart="1dp"
+                    android:src="@drawable/ic_check"
+                    android:contentDescription="Dipilih" />
+            </LinearLayout>
             <LinearLayout
                 android:id="@+id/pillSen"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginEnd="6dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="2dp"
                 android:layout_weight="1"
-                android:background="@drawable/latar_hari_jadwal_aktif"
+                android:background="@drawable/latar_hari_form_tidak_terpilih"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingHorizontal="4dp">
-
+                android:paddingHorizontal="3dp">
                 <TextView
                     android:id="@+id/teksSen"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="9sp"
+                    android:autoSizeMaxTextSize="12sp"
+                    android:autoSizeStepGranularity="1sp"
                     android:text="Sen"
-                    android:textColor="#3B82F6"
-                    android:textSize="13sp"
+                    android:textColor="#172443"
                     android:textStyle="bold" />
-
                 <ImageView
                     android:id="@+id/centangSen"
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:layout_marginStart="4dp"
-                    android:src="@drawable/ic_check"
-                    android:contentDescription="Centang" />
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:layout_marginStart="1dp"
+                    android:src="@drawable/ic_check" android:visibility="gone"
+                    android:contentDescription="Dipilih" />
             </LinearLayout>
-
             <LinearLayout
                 android:id="@+id/pillSel"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginHorizontal="3dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="2dp"
                 android:layout_weight="1"
-                android:background="@drawable/latar_hari_jadwal_normal"
+                android:background="@drawable/latar_hari_form_tidak_terpilih"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingHorizontal="4dp">
-
+                android:paddingHorizontal="3dp">
                 <TextView
                     android:id="@+id/teksSel"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="9sp"
+                    android:autoSizeMaxTextSize="12sp"
+                    android:autoSizeStepGranularity="1sp"
                     android:text="Sel"
                     android:textColor="#172443"
-                    android:textSize="13sp"
                     android:textStyle="bold" />
-
                 <ImageView
                     android:id="@+id/centangSel"
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:layout_marginStart="4dp"
-                    android:src="@drawable/ic_check"
-                    android:visibility="gone"
-                    android:contentDescription="Centang" />
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:layout_marginStart="1dp"
+                    android:src="@drawable/ic_check" android:visibility="gone"
+                    android:contentDescription="Dipilih" />
             </LinearLayout>
-
             <LinearLayout
                 android:id="@+id/pillRab"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginHorizontal="3dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="2dp"
                 android:layout_weight="1"
-                android:background="@drawable/latar_hari_jadwal_normal"
+                android:background="@drawable/latar_hari_form_tidak_terpilih"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingHorizontal="4dp">
-
+                android:paddingHorizontal="3dp">
                 <TextView
                     android:id="@+id/teksRab"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="9sp"
+                    android:autoSizeMaxTextSize="12sp"
+                    android:autoSizeStepGranularity="1sp"
                     android:text="Rab"
                     android:textColor="#172443"
-                    android:textSize="13sp"
                     android:textStyle="bold" />
-
                 <ImageView
                     android:id="@+id/centangRab"
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:layout_marginStart="4dp"
-                    android:src="@drawable/ic_check"
-                    android:visibility="gone"
-                    android:contentDescription="Centang" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/pillKam"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:background="@drawable/latar_hari_jadwal_normal"
-                android:gravity="center"
-                android:orientation="horizontal"
-                android:paddingHorizontal="4dp">
-
-                <TextView
-                    android:id="@+id/teksKam"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Kam"
-                    android:textColor="#172443"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <ImageView
-                    android:id="@+id/centangKam"
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:layout_marginStart="4dp"
-                    android:src="@drawable/ic_check"
-                    android:visibility="gone"
-                    android:contentDescription="Centang" />
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:layout_marginStart="1dp"
+                    android:src="@drawable/ic_check" android:visibility="gone"
+                    android:contentDescription="Dipilih" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Baris 2 Hari (3 tombol + space) -->
+        <!-- Baris 2 pilihan hari -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:orientation="horizontal"
             android:weightSum="4">
-
+            <LinearLayout
+                android:id="@+id/pillKam"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="2dp"
+                android:layout_weight="1"
+                android:background="@drawable/latar_hari_form_tidak_terpilih"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="3dp">
+                <TextView
+                    android:id="@+id/teksKam"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="9sp"
+                    android:autoSizeMaxTextSize="12sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:text="Kam"
+                    android:textColor="#172443"
+                    android:textStyle="bold" />
+                <ImageView
+                    android:id="@+id/centangKam"
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:layout_marginStart="1dp"
+                    android:src="@drawable/ic_check" android:visibility="gone"
+                    android:contentDescription="Dipilih" />
+            </LinearLayout>
             <LinearLayout
                 android:id="@+id/pillJum"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginEnd="6dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="2dp"
                 android:layout_weight="1"
-                android:background="@drawable/latar_hari_jadwal_normal"
+                android:background="@drawable/latar_hari_form_tidak_terpilih"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingHorizontal="4dp">
-
+                android:paddingHorizontal="3dp">
                 <TextView
                     android:id="@+id/teksJum"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="9sp"
+                    android:autoSizeMaxTextSize="12sp"
+                    android:autoSizeStepGranularity="1sp"
                     android:text="Jum"
                     android:textColor="#172443"
-                    android:textSize="13sp"
                     android:textStyle="bold" />
-
                 <ImageView
                     android:id="@+id/centangJum"
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:layout_marginStart="4dp"
-                    android:src="@drawable/ic_check"
-                    android:visibility="gone"
-                    android:contentDescription="Centang" />
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:layout_marginStart="1dp"
+                    android:src="@drawable/ic_check" android:visibility="gone"
+                    android:contentDescription="Dipilih" />
             </LinearLayout>
-
             <LinearLayout
                 android:id="@+id/pillSab"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginHorizontal="3dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="2dp"
                 android:layout_weight="1"
-                android:background="@drawable/latar_hari_jadwal_normal"
+                android:background="@drawable/latar_hari_form_tidak_terpilih"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingHorizontal="4dp">
-
+                android:paddingHorizontal="3dp">
                 <TextView
                     android:id="@+id/teksSab"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="9sp"
+                    android:autoSizeMaxTextSize="12sp"
+                    android:autoSizeStepGranularity="1sp"
                     android:text="Sab"
                     android:textColor="#172443"
-                    android:textSize="13sp"
                     android:textStyle="bold" />
-
                 <ImageView
                     android:id="@+id/centangSab"
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:layout_marginStart="4dp"
-                    android:src="@drawable/ic_check"
-                    android:visibility="gone"
-                    android:contentDescription="Centang" />
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:layout_marginStart="1dp"
+                    android:src="@drawable/ic_check" android:visibility="gone"
+                    android:contentDescription="Dipilih" />
             </LinearLayout>
-
             <LinearLayout
                 android:id="@+id/pillMin"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginHorizontal="3dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="2dp"
                 android:layout_weight="1"
-                android:background="@drawable/latar_hari_jadwal_normal"
+                android:background="@drawable/latar_hari_form_tidak_terpilih"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingHorizontal="4dp">
-
+                android:paddingHorizontal="3dp">
                 <TextView
                     android:id="@+id/teksMin"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="9sp"
+                    android:autoSizeMaxTextSize="12sp"
+                    android:autoSizeStepGranularity="1sp"
                     android:text="Min"
                     android:textColor="#172443"
-                    android:textSize="13sp"
                     android:textStyle="bold" />
-
                 <ImageView
                     android:id="@+id/centangMin"
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:layout_marginStart="4dp"
-                    android:src="@drawable/ic_check"
-                    android:visibility="gone"
-                    android:contentDescription="Centang" />
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:layout_marginStart="1dp"
+                    android:src="@drawable/ic_check" android:visibility="gone"
+                    android:contentDescription="Dipilih" />
             </LinearLayout>
-
-            <!-- Placeholder kosong untuk menyamakan berat 4 kolom -->
-            <Space
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1" />
         </LinearLayout>
 
-        <!-- WAKTU (JAM MULAI & JAM SELESAI) -->
+        <!-- WAKTU ALARM -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Waktu"
+            android:text="Waktu Alarm *"
             android:textColor="#172443"
             android:textSize="14sp"
             android:textStyle="bold" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:weightSum="2">
-
-            <!-- Jam Mulai -->
-            <RelativeLayout
-                android:id="@+id/layoutJamMulai"
-                android:layout_width="0dp"
-                android:layout_height="52dp"
-                android:layout_weight="1"
-                android:background="@drawable/latar_kotak_input"
-                android:paddingHorizontal="12dp">
-
-                <ImageView
-                    android:id="@+id/iconJamMulai"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_centerVertical="true"
-                    android:src="@drawable/ic_access_time"
-                    android:contentDescription="Jam Mulai" />
-
-                <TextView
-                    android:id="@+id/teksJamMulaiTerpilih"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_centerVertical="true"
-                    android:layout_marginStart="8dp"
-                    android:layout_toEndOf="@id/iconJamMulai"
-                    android:singleLine="true"
-                    android:text="Jam Mulai"
-                    android:textColor="#94A3B8"
-                    android:textSize="13sp" />
-            </RelativeLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="8dp"
-                android:text="—"
-                android:textColor="#94A3B8"
-                android:textSize="16sp" />
-
-            <!-- Jam Selesai -->
-            <RelativeLayout
-                android:id="@+id/layoutJamSelesai"
-                android:layout_width="0dp"
-                android:layout_height="52dp"
-                android:layout_weight="1"
-                android:background="@drawable/latar_kotak_input"
-                android:paddingHorizontal="12dp">
-
-                <ImageView
-                    android:id="@+id/iconJamSelesai"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_centerVertical="true"
-                    android:src="@drawable/ic_access_time"
-                    android:contentDescription="Jam Selesai" />
-
-                <TextView
-                    android:id="@+id/teksJamSelesaiTerpilih"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_centerVertical="true"
-                    android:layout_marginStart="8dp"
-                    android:layout_toEndOf="@id/iconJamSelesai"
-                    android:singleLine="true"
-                    android:text="Jam Selesai"
-                    android:textColor="#94A3B8"
-                    android:textSize="13sp" />
-            </RelativeLayout>
-        </LinearLayout>
-
-        <!-- PENGINGAT (SWITCH) -->
         <RelativeLayout
+            android:id="@+id/layoutWaktuAlarm"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:gravity="center_vertical">
+            android:layout_height="60dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/latar_kotak_input"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingHorizontal="16dp">
+
+            <ImageView
+                android:id="@+id/iconWaktuAlarm"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_centerVertical="true"
+                android:src="@drawable/ic_access_time"
+                android:contentDescription="Waktu alarm" />
 
             <TextView
+                android:id="@+id/teksWaktuAlarmTerpilih"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_centerVertical="true"
-                android:text="Pengingat"
-                android:textColor="#172443"
-                android:textSize="16sp"
+                android:layout_marginStart="12dp"
+                android:layout_toEndOf="@id/iconWaktuAlarm"
+                android:text="Pilih waktu"
+                android:textColor="#94A3B8"
+                android:textSize="18sp"
                 android:textStyle="bold" />
 
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchPengingatJadwal"
+            <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
-                android:checked="true"
-                app:thumbTint="#FFFFFF"
-                app:trackTint="#3B82F6" />
+                android:text="Pilih waktu"
+                android:textColor="#3B82F6"
+                android:textSize="13sp"
+                android:textStyle="bold" />
         </RelativeLayout>
-
-        <!-- KARTU WAKTU PENGINGAT (DROPDOWN) -->
-        <androidx.cardview.widget.CardView
-            android:id="@+id/kartuWaktuPengingat"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            app:cardBackgroundColor="#FFFFFF"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="1dp"
-            app:strokeColor="#E3EAF5"
-            app:strokeWidth="1dp">
-
-            <RelativeLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:padding="16dp">
-
-                <ImageView
-                    android:id="@+id/iconLoncengJadwal"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_centerVertical="true"
-                    android:src="@drawable/ic_bell"
-                    android:contentDescription="Lonceng" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_centerVertical="true"
-                    android:layout_marginStart="16dp"
-                    android:layout_toEndOf="@id/iconLoncengJadwal"
-                    android:layout_toStartOf="@id/panahPengingat"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Waktu Pengingat"
-                        android:textColor="#172443"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/teksWaktuPengingatTerpilih"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="10 menit sebelumnya"
-                        android:textColor="#64748B"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <ImageView
-                    android:id="@+id/panahPengingat"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_alignParentEnd="true"
-                    android:layout_centerVertical="true"
-                    android:src="@drawable/ic_chevron_down"
-                    android:contentDescription="Panah" />
-            </RelativeLayout>
-        </androidx.cardview.widget.CardView>
 
         <!-- KETERANGAN (OPSIONAL) -->
         <TextView

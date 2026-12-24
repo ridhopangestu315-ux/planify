@@ -24,13 +24,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class AktivitasJadwal : AppCompatActivity() {
     private lateinit var binding: AktivitasJadwalBinding
     private lateinit var repository: PlanifyRepository
     private lateinit var adapter: AdaptorJadwal
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var hariTerpilih = "Senin"
+    private var hariTerpilih = SimpleDateFormat("EEEE", Locale("id", "ID")).format(Date())
     private var sudahMemintaIzinNotifikasi = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,33 +61,39 @@ class AktivitasJadwal : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        hariTerpilih = SimpleDateFormat("EEEE", Locale("id", "ID")).format(Date())
+        binding.teksJudulJadwalHarian.text = "Jadwal Hari $hariTerpilih"
+        tandaiHariTerpilih()
         if (::repository.isInitialized && ::adapter.isInitialized) muatJadwal()
     }
 
     private fun aturPemilihanHari() {
         val days = listOf(
-            binding.kotakHariSenin to "Senin",
-            binding.kotakHariSelasa to "Selasa",
-            binding.kotakHariRabu to "Rabu",
-            binding.kotakHariKamis to "Kamis",
-            binding.kotakHariJumat to "Jumat",
-            binding.kotakHariSabtu to "Sabtu",
+            binding.kotakHariSenin to "Senin", binding.kotakHariSelasa to "Selasa",
+            binding.kotakHariRabu to "Rabu", binding.kotakHariKamis to "Kamis",
+            binding.kotakHariJumat to "Jumat", binding.kotakHariSabtu to "Sabtu",
             binding.kotakHariMinggu to "Minggu"
         )
-        days.forEach { (box, day) ->
-            box.setOnClickListener {
-                hariTerpilih = day
-                days.forEach { (item, _) ->
-                    item.setBackgroundResource(R.drawable.latar_hari_tidak_terpilih)
-                    (item.getChildAt(0) as? android.widget.TextView)?.setTextColor(android.graphics.Color.parseColor("#182B49"))
-                    (item.getChildAt(1) as? android.widget.TextView)?.setTextColor(android.graphics.Color.parseColor("#182B49"))
-                }
-                box.setBackgroundResource(R.drawable.latar_hari_terpilih)
-                (box.getChildAt(0) as? android.widget.TextView)?.setTextColor(android.graphics.Color.WHITE)
-                (box.getChildAt(1) as? android.widget.TextView)?.setTextColor(android.graphics.Color.WHITE)
-                binding.teksJudulJadwalHarian.text = "Jadwal Hari $day"
-                muatJadwal()
-            }
+        days.forEach { (view, day) -> view.setOnClickListener {
+            hariTerpilih = day
+            binding.teksJudulJadwalHarian.text = "Jadwal Hari $day"
+            tandaiHariTerpilih()
+            muatJadwal()
+        } }
+    }
+
+    private fun tandaiHariTerpilih() {
+        val days = listOf(
+            binding.kotakHariSenin to "Senin", binding.kotakHariSelasa to "Selasa",
+            binding.kotakHariRabu to "Rabu", binding.kotakHariKamis to "Kamis",
+            binding.kotakHariJumat to "Jumat", binding.kotakHariSabtu to "Sabtu",
+            binding.kotakHariMinggu to "Minggu"
+        )
+        days.forEach { (view, day) -> view.setBackgroundResource(
+            if (day == hariTerpilih) R.drawable.latar_hari_terpilih else R.drawable.latar_hari_tidak_terpilih
+        ) }
+        days.forEach { (view, day) ->
+            view.setTextColor(if (day == hariTerpilih) android.graphics.Color.WHITE else android.graphics.Color.parseColor("#182B49"))
         }
     }
 
@@ -102,7 +111,7 @@ class AktivitasJadwal : AppCompatActivity() {
                     sudahMemintaIzinNotifikasi = true
                     requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 701)
                 }
-                val rows = semuaJadwal.filter { it.hari == hariTerpilih }
+                val rows = semuaJadwal.filter { hariTerpilih in it.hariAktif }
                 adapter.update(rows)
                 binding.badgeJumlahJadwal.text = "${rows.size} Jadwal"
                 binding.tataLetakKosongJadwal.visibility = if (rows.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE

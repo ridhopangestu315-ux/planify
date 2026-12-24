@@ -2,7 +2,6 @@
 
 import android.os.Bundle
 import android.view.View
-import android.widget.PopupMenu
 import android.widget.TimePicker
 import android.widget.Toast
 import android.app.TimePickerDialog
@@ -13,8 +12,10 @@ import androidx.core.view.WindowInsetsCompat
 import com.example.planify.data.ApiHttpFailure
 import com.example.planify.data.PlanifyRepository
 import com.example.planify.databinding.AktivitasFormTambahJadwalBinding
+import com.example.planify.inti.jaringan.daftarHariJadwal
 import com.example.planify.inti.jaringan.JadwalRequest
 import com.example.planify.inti.sesi.SessionManager
+import com.google.gson.JsonNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,8 +29,7 @@ class AktivitasFormTambahJadwal : AppCompatActivity() {
     private lateinit var binding: AktivitasFormTambahJadwalBinding
     private lateinit var repository: PlanifyRepository
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var hariAktif = "Senin"
-    private var waktuPengingatAktif = "10 menit sebelumnya"
+    private val hariDipilih = linkedSetOf<String>()
     private var jadwalId: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,7 +39,11 @@ class AktivitasFormTambahJadwal : AppCompatActivity() {
         setContentView(binding.root)
         repository = PlanifyRepository(SessionManager(this))
         jadwalId = intent.getLongExtra("jadwal_id", -1L).takeIf { it > 0L }
-        hariAktif = intent.getStringExtra("hari") ?: "Senin"
+        val hariAwal = intent.getStringExtra("hari") ?: "Senin"
+        hariDipilih.clear()
+        hariDipilih.addAll(if (hariAwal == "Setiap Hari") daftarHariJadwal else listOf(hariAwal).filter { it in daftarHariJadwal })
+        if (hariDipilih.isEmpty()) hariDipilih.add("Senin")
+        binding.teksJudulFormJadwal.text = if (jadwalId == null) "Tambah Jadwal" else "Edit Jadwal"
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainFormTambahJadwal) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -48,19 +52,16 @@ class AktivitasFormTambahJadwal : AppCompatActivity() {
         }
         binding.tombolKembaliFormJadwal.setOnClickListener { finish() }
         aturPillsHari()
-        binding.layoutJamMulai.setOnClickListener { bukaTimePicker { h, m -> setJam(binding.teksJamMulaiTerpilih, h, m) } }
-        binding.layoutJamSelesai.setOnClickListener { bukaTimePicker { h, m -> setJam(binding.teksJamSelesaiTerpilih, h, m) } }
-        binding.switchPengingatJadwal.setOnCheckedChangeListener { _, checked -> aturStatusPengingat(checked) }
-        binding.kartuWaktuPengingat.setOnClickListener {
-            if (binding.switchPengingatJadwal.isChecked) bukaMenuWaktuPengingat()
+        binding.layoutWaktuAlarm.setOnClickListener {
+            bukaTimePicker { h, m -> setJam(binding.teksWaktuAlarmTerpilih, h, m) }
         }
         binding.tombolSimpanJadwal.setOnClickListener { simpanJadwal() }
-        aturStatusPengingat(binding.switchPengingatJadwal.isChecked)
         jadwalId?.let(::muatJadwal)
     }
 
     private fun aturPillsHari() {
         val pills = listOf(
+            Triple(binding.pillSetiapHari, binding.teksSetiapHari, binding.centangSetiapHari) to "Setiap Hari",
             Triple(binding.pillSen, binding.teksSen, binding.centangSen) to "Senin",
             Triple(binding.pillSel, binding.teksSel, binding.centangSel) to "Selasa",
             Triple(binding.pillRab, binding.teksRab, binding.centangRab) to "Rabu",
@@ -71,19 +72,36 @@ class AktivitasFormTambahJadwal : AppCompatActivity() {
         )
         pills.forEach { (views, day) ->
             views.first.setOnClickListener {
-                hariAktif = day
-                perbaruiTampilanHari(pills.map { it.first }, day)
+                if (day == "Setiap Hari") {
+                    if (hariDipilih.containsAll(daftarHariJadwal)) {
+                        hariDipilih.clear()
+                    } else {
+                        hariDipilih.clear()
+                        hariDipilih.addAll(daftarHariJadwal)
+                    }
+                } else if (!hariDipilih.add(day)) {
+                    hariDipilih.remove(day)
+                }
+                perbaruiTampilanHari(pills)
             }
         }
-        perbaruiTampilanHari(pills.map { it.first }, hariAktif)
+        perbaruiTampilanHari(pills)
     }
 
-    private fun perbaruiTampilanHari(pills: List<Triple<View, android.widget.TextView, View>>, selected: String) {
-        val names = listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
-        pills.forEachIndexed { index, triple ->
-            val active = names[index] == selected
-            triple.first.setBackgroundResource(if (active) R.drawable.latar_hari_jadwal_aktif else R.drawable.latar_hari_jadwal_normal)
-            triple.second.setTextColor(android.graphics.Color.parseColor(if (active) "#3B82F6" else "#172443"))
+    private fun perbaruiTampilanHari(
+        pills: List<Pair<Triple<View, android.widget.TextView, View>, String>>
+    ) {
+        pills.forEach { (triple, day) ->
+            val active = if (day == "Setiap Hari") {
+                hariDipilih.containsAll(daftarHariJadwal)
+            } else day in hariDipilih
+            triple.first.setBackgroundResource(
+                if (active) R.drawable.latar_hari_form_terpilih else R.drawable.latar_hari_form_tidak_terpilih
+            )
+            triple.second.setTextColor(android.graphics.Color.parseColor(if (active) "#FFFFFF" else "#172443"))
+            (triple.third as? android.widget.ImageView)?.imageTintList = android.content.res.ColorStateList.valueOf(
+                android.graphics.Color.parseColor(if (active) "#FFFFFF" else "#172443")
+            )
             triple.third.visibility = if (active) View.VISIBLE else View.GONE
         }
     }
@@ -95,24 +113,11 @@ class AktivitasFormTambahJadwal : AppCompatActivity() {
 
     private fun bukaTimePicker(onSelect: (Int, Int) -> Unit) {
         val now = Calendar.getInstance()
+        val current = binding.teksWaktuAlarmTerpilih.text.toString().split(':')
+        val hour = current.getOrNull(0)?.toIntOrNull() ?: now.get(Calendar.HOUR_OF_DAY)
+        val minute = current.getOrNull(1)?.toIntOrNull() ?: now.get(Calendar.MINUTE)
         TimePickerDialog(this, { _: TimePicker, h: Int, m: Int -> onSelect(h, m) },
-            now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), true).show()
-    }
-
-    private fun aturStatusPengingat(aktif: Boolean) {
-        binding.kartuWaktuPengingat.isEnabled = aktif
-        binding.kartuWaktuPengingat.alpha = if (aktif) 1f else 0.4f
-    }
-
-    private fun bukaMenuWaktuPengingat() {
-        val popup = PopupMenu(this, binding.kartuWaktuPengingat)
-        listOf("5 menit sebelumnya", "10 menit sebelumnya", "30 menit sebelumnya", "1 jam sebelumnya").forEach(popup.menu::add)
-        popup.setOnMenuItemClickListener { item ->
-            waktuPengingatAktif = item.title.toString()
-            binding.teksWaktuPengingatTerpilih.text = waktuPengingatAktif
-            true
-        }
-        popup.show()
+            hour, minute, true).show()
     }
 
     private fun muatJadwal(id: Long) {
@@ -121,28 +126,25 @@ class AktivitasFormTambahJadwal : AppCompatActivity() {
             try {
                 val item = repository.getJadwal(id)
                 binding.etNamaJadwal.setText(item.namaJadwal)
-                hariAktif = item.hari
+                binding.etKeteranganJadwal.setText(item.keterangan.orEmpty())
+                hariDipilih.clear()
+                hariDipilih.addAll(item.hariAktif.filter { it in daftarHariJadwal })
                 val pills = listOf(
-                    Triple(binding.pillSen, binding.teksSen, binding.centangSen),
-                    Triple(binding.pillSel, binding.teksSel, binding.centangSel),
-                    Triple(binding.pillRab, binding.teksRab, binding.centangRab),
-                    Triple(binding.pillKam, binding.teksKam, binding.centangKam),
-                    Triple(binding.pillJum, binding.teksJum, binding.centangJum),
-                    Triple(binding.pillSab, binding.teksSab, binding.centangSab),
-                    Triple(binding.pillMin, binding.teksMin, binding.centangMin)
+                    Triple(binding.pillSetiapHari, binding.teksSetiapHari, binding.centangSetiapHari) to "Setiap Hari",
+                    Triple(binding.pillSen, binding.teksSen, binding.centangSen) to "Senin",
+                    Triple(binding.pillSel, binding.teksSel, binding.centangSel) to "Selasa",
+                    Triple(binding.pillRab, binding.teksRab, binding.centangRab) to "Rabu",
+                    Triple(binding.pillKam, binding.teksKam, binding.centangKam) to "Kamis",
+                    Triple(binding.pillJum, binding.teksJum, binding.centangJum) to "Jumat",
+                    Triple(binding.pillSab, binding.teksSab, binding.centangSab) to "Sabtu",
+                    Triple(binding.pillMin, binding.teksMin, binding.centangMin) to "Minggu"
                 )
-                perbaruiTampilanHari(pills, hariAktif)
-                setJam(binding.teksJamMulaiTerpilih, item.jamMulai.substring(0, 2).toInt(), item.jamMulai.substring(3, 5).toInt())
-                item.jamSelesai?.let { setJam(binding.teksJamSelesaiTerpilih, it.substring(0, 2).toInt(), it.substring(3, 5).toInt()) }
-                binding.switchPengingatJadwal.isChecked = item.pengingatAktif != 0
-                waktuPengingatAktif = when (item.pengingatMenit) {
-                    5 -> "5 menit sebelumnya"
-                    30 -> "30 menit sebelumnya"
-                    60 -> "1 jam sebelumnya"
-                    else -> "10 menit sebelumnya"
+                perbaruiTampilanHari(pills)
+                val alarmTime = item.jamMulai.take(5)
+                val timeParts = alarmTime.split(':')
+                if (timeParts.size == 2) {
+                    setJam(binding.teksWaktuAlarmTerpilih, timeParts[0].toInt(), timeParts[1].toInt())
                 }
-                binding.teksWaktuPengingatTerpilih.text = waktuPengingatAktif
-                aturStatusPengingat(binding.switchPengingatJadwal.isChecked)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -156,30 +158,31 @@ class AktivitasFormTambahJadwal : AppCompatActivity() {
 
     private fun simpanJadwal() {
         val name = binding.etNamaJadwal.text.toString().trim()
-        val start = binding.teksJamMulaiTerpilih.text.toString()
+        val alarmTime = binding.teksWaktuAlarmTerpilih.text.toString()
         if (name.isEmpty()) {
             binding.etNamaJadwal.error = "Nama jadwal harus diisi"
             binding.etNamaJadwal.requestFocus()
             return
         }
-        if (start == "Jam Mulai") {
-            Toast.makeText(this, "Jam mulai harus dipilih", Toast.LENGTH_SHORT).show()
+        if (!Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(alarmTime)) {
+            Toast.makeText(this, "Waktu alarm harus dipilih", Toast.LENGTH_SHORT).show()
             return
         }
-        val end = binding.teksJamSelesaiTerpilih.text.toString().takeIf { it != "Jam Selesai" }
-        val minutes = when (waktuPengingatAktif) {
-            "5 menit sebelumnya" -> 5
-            "30 menit sebelumnya" -> 30
-            "1 jam sebelumnya" -> 60
-            else -> 10
+        if (hariDipilih.isEmpty()) {
+            Toast.makeText(this, "Pilih minimal satu hari alarm.", Toast.LENGTH_SHORT).show()
+            return
         }
+        val hariTerurut = daftarHariJadwal.filter { it in hariDipilih }
+        val hariLegacy = if (hariTerurut.size == daftarHariJadwal.size) "Setiap Hari" else hariTerurut.first()
         val request = JadwalRequest(
             namaJadwal = name,
-            hari = hariAktif,
-            jamMulai = start,
-            jamSelesai = end,
-            pengingatAktif = binding.switchPengingatJadwal.isChecked,
-            pengingatMenit = minutes
+            keterangan = binding.etKeteranganJadwal.text.toString().trim().ifEmpty { null },
+            hari = hariLegacy,
+            hariHari = hariTerurut,
+            jamMulai = alarmTime,
+            jamSelesai = JsonNull.INSTANCE,
+            pengingatAktif = true,
+            pengingatMenit = 0
         )
         binding.tombolSimpanJadwal.isEnabled = false
         binding.tombolSimpanJadwal.text = "Menyimpan..."

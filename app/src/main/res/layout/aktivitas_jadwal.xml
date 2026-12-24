@@ -68,233 +68,24 @@
         android:textSize="14sp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/teksJudulJadwal" />
-
-    <!-- PILIHAN HARI MINGGUAN (HORIZONTAL SCROLL / LINEAR) -->
-    <HorizontalScrollView
-        android:id="@+id/scrollHari"
+<LinearLayout
+        android:id="@+id/pemilihHari"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginHorizontal="24dp"
         android:layout_marginTop="16dp"
-        android:clipToPadding="false"
-        android:paddingHorizontal="24dp"
-        android:scrollbars="none"
-        app:layout_constraintEnd_toEndOf="parent"
+        android:orientation="horizontal"
+        app:layout_constraintTop_toBottomOf="@+id/teksDeskripsiJadwal"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/teksDeskripsiJadwal">
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <!-- Senin -->
-            <LinearLayout
-                android:id="@+id/kotakHariSenin"
-                android:layout_width="48dp"
-                android:layout_height="64dp"
-                android:layout_marginEnd="8dp"
-                android:background="@drawable/latar_hari_terpilih"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:padding="6dp">
-
-                <TextView
-                    android:id="@+id/teksHariSenin"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Sen"
-                    android:textColor="#FFFFFF"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/teksTanggalSenin"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="11"
-                    android:textColor="#FFFFFF"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <!-- Selasa -->
-            <LinearLayout
-                android:id="@+id/kotakHariSelasa"
-                android:layout_width="48dp"
-                android:layout_height="64dp"
-                android:layout_marginEnd="8dp"
-                android:background="@drawable/latar_hari_tidak_terpilih"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:padding="6dp">
-
-                <TextView
-                    android:id="@+id/teksHariSelasa"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Sel"
-                    android:textColor="#182B49"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/teksTanggalSelasa"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="12"
-                    android:textColor="#182B49"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <!-- Rabu -->
-            <LinearLayout
-                android:id="@+id/kotakHariRabu"
-                android:layout_width="48dp"
-                android:layout_height="64dp"
-                android:layout_marginEnd="8dp"
-                android:background="@drawable/latar_hari_tidak_terpilih"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:padding="6dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Rab"
-                    android:textColor="#182B49"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="13"
-                    android:textColor="#182B49"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <!-- Kamis -->
-            <LinearLayout
-                android:id="@+id/kotakHariKamis"
-                android:layout_width="48dp"
-                android:layout_height="64dp"
-                android:layout_marginEnd="8dp"
-                android:background="@drawable/latar_hari_tidak_terpilih"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:padding="6dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Kam"
-                    android:textColor="#182B49"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="14"
-                    android:textColor="#182B49"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <!-- Jumat -->
-            <LinearLayout
-                android:id="@+id/kotakHariJumat"
-                android:layout_width="48dp"
-                android:layout_height="64dp"
-                android:layout_marginEnd="8dp"
-                android:background="@drawable/latar_hari_tidak_terpilih"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:padding="6dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Jum"
-                    android:textColor="#182B49"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="15"
-                    android:textColor="#182B49"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <!-- Sabtu -->
-            <LinearLayout
-                android:id="@+id/kotakHariSabtu"
-                android:layout_width="48dp"
-                android:layout_height="64dp"
-                android:layout_marginEnd="8dp"
-                android:background="@drawable/latar_hari_tidak_terpilih"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:padding="6dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Sab"
-                    android:textColor="#182B49"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="16"
-                    android:textColor="#182B49"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <!-- Minggu -->
-            <LinearLayout
-                android:id="@+id/kotakHariMinggu"
-                android:layout_width="48dp"
-                android:layout_height="64dp"
-                android:background="@drawable/latar_hari_tidak_terpilih"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:padding="6dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Min"
-                    android:textColor="#182B49"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="17"
-                    android:textColor="#182B49"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-        </LinearLayout>
-    </HorizontalScrollView>
+        app:layout_constraintEnd_toEndOf="parent">
+        <TextView android:id="@+id/kotakHariSenin" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:gravity="center" android:text="Sen" android:textColor="#182B49" android:background="@drawable/latar_hari_tidak_terpilih" />
+        <TextView android:id="@+id/kotakHariSelasa" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:gravity="center" android:text="Sel" android:textColor="#182B49" android:background="@drawable/latar_hari_tidak_terpilih" />
+        <TextView android:id="@+id/kotakHariRabu" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:gravity="center" android:text="Rab" android:textColor="#182B49" android:background="@drawable/latar_hari_tidak_terpilih" />
+        <TextView android:id="@+id/kotakHariKamis" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:gravity="center" android:text="Kam" android:textColor="#182B49" android:background="@drawable/latar_hari_tidak_terpilih" />
+        <TextView android:id="@+id/kotakHariJumat" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:gravity="center" android:text="Jum" android:textColor="#182B49" android:background="@drawable/latar_hari_tidak_terpilih" />
+        <TextView android:id="@+id/kotakHariSabtu" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:gravity="center" android:text="Sab" android:textColor="#182B49" android:background="@drawable/latar_hari_tidak_terpilih" />
+        <TextView android:id="@+id/kotakHariMinggu" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:gravity="center" android:text="Min" android:textColor="#182B49" android:background="@drawable/latar_hari_tidak_terpilih" />
+    </LinearLayout>
 
     <!-- JUDUL JADWAL HARIAN & BADGE -->
     <TextView
@@ -302,13 +93,13 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="24dp"
-        android:layout_marginTop="20dp"
-        android:text="Jadwal Hari Senin"
+        android:layout_marginTop="12dp"
+        android:text="Jadwal Hari Ini"
         android:textColor="#182B49"
         android:textSize="16sp"
         android:textStyle="bold"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/scrollHari" />
+        app:layout_constraintTop_toBottomOf="@+id/pemilihHari" />
 
     <TextView
         android:id="@+id/badgeJumlahJadwal"

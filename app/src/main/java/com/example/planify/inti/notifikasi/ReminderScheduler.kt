@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -16,6 +17,7 @@ import java.util.Calendar
 import java.util.Locale
 
 object ReminderScheduler {
+    private val WEEKDAYS = listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
     private const val CHANNEL_ID = "planify_reminders"
     private const val SCHEDULES = "PlanifyReminderSchedule"
     private const val EXTRA_TYPE = "type"
@@ -30,15 +32,21 @@ object ReminderScheduler {
             cancelWeekly(context, item.id)
             return
         }
-        val day = dayOfWeek(item.hari) ?: return
+        val days = WEEKDAYS.filter { it in item.hariAktif }
+        cancelWeekly(context, item.id)
+        if (days.isEmpty()) return
         val time = item.jamMulai.take(5)
         save(context, mapOf(
-            "weekly.${item.id}.day" to item.hari,
+            "weekly.${item.id}.day" to days.first(),
+            "weekly.${item.id}.days" to days.joinToString("|"),
             "weekly.${item.id}.title" to item.namaJadwal,
             "weekly.${item.id}.time" to time,
             "weekly.${item.id}.minutes" to item.pengingatMenit.toString()
         ))
-        scheduleWeeklyAlarm(context, item.id, item.namaJadwal, item.hari, time, item.pengingatMenit, day)
+        days.forEach { dayName ->
+            val day = dayOfWeek(dayName) ?: return@forEach
+            scheduleWeeklyAlarm(context, item.id, item.namaJadwal, dayName, time, item.pengingatMenit, day)
+        }
     }
 
     fun scheduleActivity(context: Context, item: KegiatanDto, minutesBefore: Int) {
@@ -66,7 +74,10 @@ object ReminderScheduler {
     }
 
     fun cancelWeekly(context: Context, id: Long) {
-        cancel(context, requestId("schedule", id))
+        cancel(context, requestId("schedule", id), Intent(context, ReminderReceiver::class.java))
+        WEEKDAYS.forEach { dayName ->
+            cancel(context, requestId("schedule", id, dayName), weeklyIntent(context, id, dayName))
+        }
         remove(context, "weekly.$id.")
     }
 
@@ -77,14 +88,35 @@ object ReminderScheduler {
 
     internal fun restoreAfterBoot(context: Context) {
         val prefs = context.getSharedPreferences(SCHEDULES, Context.MODE_PRIVATE)
-        prefs.all.keys.filter { it.startsWith("weekly.") && it.endsWith(".day") }.forEach { dayKey ->
-            val parts = dayKey.split('.')
-            val id = parts.getOrNull(1)?.toLongOrNull() ?: return@forEach
-            val dayName = prefs.getString(dayKey, null) ?: return@forEach
+        val weeklyIds = prefs.all.keys.mapNotNull { key ->
+            val parts = key.split('.')
+            parts.getOrNull(1)?.toLongOrNull()?.takeIf { parts.firstOrNull() == "weekly" }
+        }.distinct()
+        weeklyIds.forEach { id ->
             val title = prefs.getString("weekly.$id.title", null) ?: return@forEach
             val time = prefs.getString("weekly.$id.time", null) ?: return@forEach
             val minutes = prefs.getString("weekly.$id.minutes", null)?.toIntOrNull() ?: 10
-            dayOfWeek(dayName)?.let { scheduleWeeklyAlarm(context, id, title, dayName, time, minutes, it) }
+            val days = prefs.getString("weekly.$id.days", null)
+                ?.split('|')
+                ?.filter { it in WEEKDAYS }
+                ?: prefs.getString("weekly.$id.day", null)?.let { legacyDay ->
+                    if (legacyDay == "Setiap Hari") WEEKDAYS else listOf(legacyDay).filter { it in WEEKDAYS }
+                }
+                ?: emptyList()
+            if (days.isNotEmpty()) {
+                cancelWeekly(context, id)
+                save(context, mapOf(
+                    "weekly.$id.day" to days.first(),
+                    "weekly.$id.days" to days.joinToString("|"),
+                    "weekly.$id.title" to title,
+                    "weekly.$id.time" to time,
+                    "weekly.$id.minutes" to minutes.toString()
+                ))
+            }
+            days.forEach dayLoop@{ dayName ->
+                val day = dayOfWeek(dayName) ?: return@dayLoop
+                scheduleWeeklyAlarm(context, id, title, dayName, time, minutes, day)
+            }
         }
         prefs.all.keys.filter { it.startsWith("activity.") && it.endsWith(".date") }.forEach { dateKey ->
             val parts = dateKey.split('.')
@@ -129,7 +161,7 @@ object ReminderScheduler {
     }
 
     private fun scheduleWeeklyAlarm(context: Context, id: Long, title: String, dayName: String, time: String, minutes: Int, day: Int) {
-        schedule(context, requestId("schedule", id), nextWeeklyTrigger(day, time, minutes), Intent(context, ReminderReceiver::class.java).apply {
+        schedule(context, requestId("schedule", id, dayName), nextWeeklyTrigger(day, time, minutes), weeklyIntent(context, id, dayName).apply {
             putExtra(EXTRA_TYPE, "weekly")
             putExtra(EXTRA_ID, id)
             putExtra(EXTRA_TITLE, title)
@@ -172,10 +204,14 @@ object ReminderScheduler {
         alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pending)
     }
 
-    private fun cancel(context: Context, requestCode: Int) {
+    private fun cancel(
+        context: Context,
+        requestCode: Int,
+        intent: Intent = Intent(context, ReminderReceiver::class.java)
+    ) {
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
         val pending = PendingIntent.getBroadcast(
-            context, requestCode, Intent(context, ReminderReceiver::class.java),
+            context, requestCode, intent,
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
         ) ?: return
         alarmManager.cancel(pending)
@@ -208,7 +244,13 @@ object ReminderScheduler {
         else -> null
     }
 
-    private fun requestId(type: String, id: Long): Int = (("$type:$id").hashCode() and 0x7fffffff)
+    private fun weeklyIntent(context: Context, id: Long, dayName: String) =
+        Intent(context, ReminderReceiver::class.java).setData(
+            Uri.parse("planify://reminder/schedule/$id/${dayName.lowercase(Locale.ROOT)}")
+        )
+
+    private fun requestId(type: String, id: Long, suffix: String = ""): Int =
+        ((if (suffix.isEmpty()) "$type:$id" else "$type:$id:$suffix").hashCode() and 0x7fffffff)
 
     private fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= 26) {

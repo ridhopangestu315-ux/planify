@@ -6,7 +6,10 @@ import android.content.Intent
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
+            intent.action == "android.intent.action.TIME_SET" ||
+            intent.action == "android.intent.action.TIMEZONE_CHANGED"
+        ) {
             ReminderScheduler.restoreAfterBoot(context)
             return
         }
