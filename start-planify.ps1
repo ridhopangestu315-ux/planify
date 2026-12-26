@@ -25,6 +25,36 @@ function Stop-PlanifySetup {
     Write-Status 'FAIL' $Message
     exit 1
 }
+function Set-PlanifyUsbReverse {
+    param([Parameter(Mandatory = $true)][string]$DeviceId)
+
+    $primaryResult = @(& $AdbPath -s $DeviceId reverse tcp:80 tcp:80 2>&1)
+    if ($LASTEXITCODE -eq 0) {
+        $primaryList = @(& $AdbPath -s $DeviceId reverse --list 2>&1)
+        if ($LASTEXITCODE -eq 0 -and (($primaryList -join ' ') -match 'tcp:80\s+tcp:80')) {
+            return 80
+        }
+        Stop-PlanifySetup "ADB Reverse tcp:80 berhasil dipanggil tetapi tidak terverifikasi pada $DeviceId."
+    }
+
+    $primaryError = $primaryResult -join ' '
+    if ($primaryError -notmatch 'cannot bind listener: Permission denied') {
+        Stop-PlanifySetup "ADB Reverse gagal pada $DeviceId. $primaryError"
+    }
+
+    Write-Status 'WARN' "Perangkat $DeviceId menolak bind port device 80; mencoba device 8080 menuju Apache port 80."
+    $fallbackResult = @(& $AdbPath -s $DeviceId reverse tcp:8080 tcp:80 2>&1)
+    if ($LASTEXITCODE -ne 0) {
+        Stop-PlanifySetup "ADB Reverse fallback tcp:8080 -> tcp:80 gagal pada $DeviceId. $($fallbackResult -join ' ')"
+    }
+
+    $fallbackList = @(& $AdbPath -s $DeviceId reverse --list 2>&1)
+    if ($LASTEXITCODE -ne 0 -or -not (($fallbackList -join ' ') -match 'tcp:8080\s+tcp:80')) {
+        Stop-PlanifySetup "ADB Reverse fallback tcp:8080 -> tcp:80 belum terverifikasi pada $DeviceId."
+    }
+    Write-Status 'PASS' "ADB Reverse terverifikasi pada $($DeviceId): device tcp:8080 -> host tcp:80."
+    return 8080
+}
 function Read-LocalConfig {
     if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { return [PSCustomObject]@{} }
     try { return (Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json) }
@@ -216,14 +246,11 @@ $gradleTarget = ''
 if ($Mode -eq 'USB') {
     $selected = Select-Candidate $usbDevices 'Pilih perangkat USB.'
     if (-not $selected) { Stop-PlanifySetup 'Tidak ada HP USB berstatus device. Sambungkan kabel, aktifkan USB Debugging, dan otorisasi komputer.' }
-    $adbReverseResult = @(& $AdbPath -s $selected.Id reverse tcp:80 tcp:80 2>&1)
-    if ($LASTEXITCODE -ne 0) { Stop-PlanifySetup "ADB Reverse gagal: $($adbReverseResult -join ' ')" }
-    $reverseList = @(& $AdbPath -s $selected.Id reverse --list 2>&1)
-    if ($LASTEXITCODE -ne 0 -or -not (($reverseList -join ' ') -match 'tcp:80\s+tcp:80')) {
-        Stop-PlanifySetup 'ADB Reverse tcp:80 -> tcp:80 tidak dapat diverifikasi.'
-    }
-    Write-Status 'PASS' "USB $($selected.Id), ADB Reverse tcp:80 -> tcp:80."
-    $resolvedMode = 'USB'; $baseUrl = 'http://127.0.0.1/planify_api/'; $gradleTarget = 'device'
+    $reversePort = Set-PlanifyUsbReverse -DeviceId $selected.Id
+    Write-Status 'PASS' "USB $($selected.Id), ADB Reverse device tcp:$reversePort -> host tcp:80."
+    $resolvedMode = 'USB'
+    $baseUrl = if ($reversePort -eq 80) { 'http://127.0.0.1/planify_api/' } else { "http://127.0.0.1:$reversePort/planify_api/" }
+    $gradleTarget = 'device'
 } elseif ($Mode -eq 'WIFI') {
     $preferredAddress = $PhoneAddress
     if ([string]::IsNullOrWhiteSpace($preferredAddress)) { $preferredAddress = "$($config.PhoneAddress)" }
@@ -253,28 +280,32 @@ if ($Mode -eq 'USB') {
         if ($selected.Id -match '^\d{1,3}(?:\.\d{1,3}){3}:\d+$') { $phoneAddressToSave = $selected.Id }
         elseif ($mdnsEndpoints.Count -eq 1) { $phoneAddressToSave = $mdnsEndpoints[0].Id }
     }
-    # A USB run may leave this Planify port mapping on the device. Remove only that mapping
-    # so Wi-Fi mode cannot accidentally depend on localhost/ADB Reverse.
-    $existingReverse = @(& $AdbPath -s $selected.Id reverse --list 2>&1)
-    if (($existingReverse -join ' ') -match 'tcp:80\s+tcp:80') {
-        $removeReverse = @(& $AdbPath -s $selected.Id reverse --remove tcp:80 2>&1)
-        if ($LASTEXITCODE -ne 0) { Stop-PlanifySetup 'Gagal menghapus reverse mapping tcp:80 lama pada mode Wi-Fi.' }
+    # Remove only Planify USB reverse mappings before switching to Wi-Fi mode.
+    $removedReverse = $false
+    foreach ($devicePort in @(80, 8080)) {
         $existingReverse = @(& $AdbPath -s $selected.Id reverse --list 2>&1)
-        if (($existingReverse -join ' ') -match 'tcp:80\s+tcp:80') { Stop-PlanifySetup 'Reverse mapping tcp:80 masih aktif; Wi-Fi mode dihentikan.' }
-        Write-Status 'PASS' 'Reverse mapping USB tcp:80 lama dihapus; Wi-Fi memakai IP LAN.'
+        if (($existingReverse -join ' ') -match ("tcp:{0}\s+tcp:80" -f $devicePort)) {
+            $removeReverse = @(& $AdbPath -s $selected.Id reverse --remove "tcp:$devicePort" 2>&1)
+            if ($LASTEXITCODE -ne 0) { Stop-PlanifySetup "Gagal menghapus reverse mapping tcp:$devicePort lama pada mode Wi-Fi." }
+            $existingReverse = @(& $AdbPath -s $selected.Id reverse --list 2>&1)
+            if (($existingReverse -join ' ') -match ("tcp:{0}\s+tcp:80" -f $devicePort)) {
+                Stop-PlanifySetup "Reverse mapping tcp:$devicePort masih aktif; Wi-Fi mode dihentikan."
+            }
+            $removedReverse = $true
+        }
     }
+    if ($removedReverse) { Write-Status 'PASS' 'Reverse mapping USB Planify dihapus; Wi-Fi memakai IP LAN.' }
     $resolvedMode = 'WIFI'; $laptop = Get-LaptopIPv4
     $laptopAddressToSave = $laptop.Address
     $baseUrl = "http://$($laptop.Address)/planify_api/"; $gradleTarget = 'device'
 } else {
     if ($usbDevices.Count -gt 0) {
         $selected = Select-Candidate $usbDevices 'Beberapa HP USB tersedia.'
-        $adbReverseResult = @(& $AdbPath -s $selected.Id reverse tcp:80 tcp:80 2>&1)
-        if ($LASTEXITCODE -ne 0) { Stop-PlanifySetup "ADB Reverse gagal: $($adbReverseResult -join ' ')" }
-        $reverseList = @(& $AdbPath -s $selected.Id reverse --list 2>&1)
-        if ($LASTEXITCODE -ne 0 -or -not (($reverseList -join ' ') -match 'tcp:80\s+tcp:80')) { Stop-PlanifySetup 'ADB Reverse belum terverifikasi.' }
-        Write-Status 'PASS' "AUTO memilih USB $($selected.Id)."
-        $resolvedMode = 'USB'; $baseUrl = 'http://127.0.0.1/planify_api/'; $gradleTarget = 'device'
+        $reversePort = Set-PlanifyUsbReverse -DeviceId $selected.Id
+        Write-Status 'PASS' "AUTO memilih USB $($selected.Id), reverse device tcp:$reversePort -> host tcp:80."
+        $resolvedMode = 'USB'
+        $baseUrl = if ($reversePort -eq 80) { 'http://127.0.0.1/planify_api/' } else { "http://127.0.0.1:$reversePort/planify_api/" }
+        $gradleTarget = 'device'
     } elseif ($wifiDevices.Count -gt 0) {
         $savedAddress = "$($config.PhoneAddress)"
         $selected = @($wifiDevices | Where-Object { $_.Id -eq $savedAddress } | Select-Object -First 1)

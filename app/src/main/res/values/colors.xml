@@ -10,4 +10,7 @@
     <color name="dashboard_text_secondary">#74839A</color>
     <color name="dashboard_link">#2388F5</color>
     <color name="dashboard_selected">#D6E4FF</color>
+    <color name="planify_permission_granted">#14804A</color>
+    <color name="planify_permission_denied">#C0392B</color>
+    <color name="planify_permission_limited">#A36500</color>
 </resources>

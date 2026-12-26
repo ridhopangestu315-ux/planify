@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AlertDialog
@@ -18,7 +19,6 @@ import com.example.planify.data.ApiHttpFailure
 import com.example.planify.data.PlanifyRepository
 import com.example.planify.databinding.AktivitasKegiatanBinding
 import com.example.planify.inti.jaringan.KegiatanDto
-import com.example.planify.inti.jaringan.KegiatanRequest
 import com.example.planify.inti.notifikasi.ReminderScheduler
 import com.example.planify.inti.sesi.SessionManager
 import kotlinx.coroutines.CancellationException
@@ -56,6 +56,8 @@ class AktivitasKegiatan : AppCompatActivity() {
         binding.tombolTambahKegiatan.setOnClickListener {
             startActivity(Intent(this, AktivitasFormTambahKegiatan::class.java))
         }
+        binding.bingkaiProfilKegiatan.setOnClickListener { startActivity(Intent(this, AktivitasProfil::class.java)) }
+        binding.bingkaiNotifikasiKegiatan.setOnClickListener { startActivity(Intent(this, AktivitasNotifikasiKegiatan::class.java)) }
     }
 
     override fun onResume() {
@@ -66,9 +68,9 @@ class AktivitasKegiatan : AppCompatActivity() {
     private fun aturRecyclerView() {
         adaptorKegiatan = AdaptorKegiatan(
             emptyList(),
-            ketikaCheckboxDiubah = { kegiatan, selesai -> ubahStatus(kegiatan, selesai) },
-            ketikaItemDitekan = { bukaForm(it) },
-            ketikaItemDitekanLama = { konfirmasiHapus(it) }
+            ketikaCheckboxDiubah = ::konfirmasiPerubahanStatus,
+            ketikaItemDitekan = ::bukaDetail,
+            ketikaMenuDitekan = ::tampilkanMenuKegiatan
         )
         binding.recyclerViewKegiatan.layoutManager = LinearLayoutManager(this)
         binding.recyclerViewKegiatan.adapter = adaptorKegiatan
@@ -110,13 +112,14 @@ class AktivitasKegiatan : AppCompatActivity() {
                     else -> 10
                 }
                 apiActivities.forEach { item ->
-                    if (remindersEnabled && item.status == "Pending") {
+                    if (remindersEnabled && item.pengingatAktif != 0 && item.status == "Pending") {
                         ReminderScheduler.scheduleActivity(this@AktivitasKegiatan, item, minutesBefore)
                     } else {
                         ReminderScheduler.cancelActivity(this@AktivitasKegiatan, item.id)
                     }
                 }
-                if (remindersEnabled && Build.VERSION.SDK_INT >= 33 &&
+                if (remindersEnabled && apiActivities.any { it.pengingatAktif != 0 && it.status == "Pending" } &&
+                    Build.VERSION.SDK_INT >= 33 &&
                     checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
                     !sudahMemintaIzinNotifikasi
                 ) {
@@ -149,9 +152,10 @@ class AktivitasKegiatan : AppCompatActivity() {
             tanggalKegiatan = formattedDate,
             statusKegiatan = dto.status,
             sudahSelesai = dto.status == "Selesai",
-            waktuKegiatan = dto.waktu.orEmpty(),
+            waktuKegiatan = dto.waktu.orEmpty().take(5),
             kategori = dto.kategori.orEmpty(),
-            prioritas = dto.prioritas
+            prioritas = dto.prioritas,
+            jumlahLampiran = dto.jumlahLampiran
         )
     }
 
@@ -167,26 +171,28 @@ class AktivitasKegiatan : AppCompatActivity() {
         binding.recyclerViewKegiatan.visibility = if (filtered.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    private fun bukaForm(item: ModelKegiatan) {
-        startActivity(Intent(this, AktivitasFormTambahKegiatan::class.java).putExtra("kegiatan_id", item.idKegiatan.toLong()))
+    private fun konfirmasiPerubahanStatus(item: ModelKegiatan, selesai: Boolean) {
+        val title = if (selesai) "Konfirmasi Penyelesaian" else "Konfirmasi Penyelesaian"
+        val message = if (selesai) {
+            "Apakah Anda sudah menyelesaikan kegiatan ini?"
+        } else {
+            "Kembalikan kegiatan ini ke status Pending?"
+        }
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setNegativeButton(if (selesai) "Belum, kembali" else "Batal", null)
+            .setPositiveButton(if (selesai) "Ya, sudah selesai" else "Ya, kembalikan") { _, _ ->
+                ubahStatus(item, selesai)
+            }
+            .show()
     }
 
     private fun ubahStatus(item: ModelKegiatan, selesai: Boolean) {
         activityScope.launch {
             try {
-                val apiItem = repository.getKegiatan(item.idKegiatan.toLong())
-                repository.updateKegiatan(
-                    apiItem.id,
-                    KegiatanRequest(
-                        judul = apiItem.judul,
-                        deskripsi = apiItem.deskripsi.orEmpty(),
-                        tanggal = apiItem.tanggal,
-                        waktu = apiItem.waktu,
-                        kategori = apiItem.kategori.orEmpty(),
-                        prioritas = apiItem.prioritas,
-                        status = if (selesai) "Selesai" else "Pending"
-                    )
-                )
+                repository.updateKegiatanStatus(item.idKegiatan.toLong(), if (selesai) "Selesai" else "Pending")
+                if (selesai) ReminderScheduler.cancelActivity(this@AktivitasKegiatan, item.idKegiatan.toLong())
                 muatKegiatan()
             } catch (e: CancellationException) {
                 throw e
@@ -200,10 +206,35 @@ class AktivitasKegiatan : AppCompatActivity() {
         }
     }
 
+    private fun tampilkanMenuKegiatan(item: ModelKegiatan, anchor: View) {
+        PopupMenu(this, anchor).apply {
+            menu.add("Detail")
+            menu.add("Edit")
+            menu.add("Hapus")
+            setOnMenuItemClickListener { selected ->
+                when (selected.title.toString()) {
+                    "Detail" -> bukaDetail(item)
+                    "Edit" -> bukaForm(item)
+                    "Hapus" -> konfirmasiHapus(item)
+                }
+                true
+            }
+            show()
+        }
+    }
+
+    private fun bukaDetail(item: ModelKegiatan) {
+        startActivity(Intent(this, AktivitasDetailKegiatan::class.java).putExtra("kegiatan_id", item.idKegiatan.toLong()))
+    }
+
+    private fun bukaForm(item: ModelKegiatan) {
+        startActivity(Intent(this, AktivitasFormTambahKegiatan::class.java).putExtra("kegiatan_id", item.idKegiatan.toLong()))
+    }
+
     private fun konfirmasiHapus(item: ModelKegiatan) {
         AlertDialog.Builder(this)
             .setTitle("Hapus kegiatan?")
-            .setMessage("Kegiatan ini akan dihapus dari akun Anda.")
+            .setMessage("Apakah Anda yakin ingin menghapus kegiatan ini?")
             .setNegativeButton("Batal", null)
             .setPositiveButton("Hapus") { _, _ -> hapusKegiatan(item) }
             .show()

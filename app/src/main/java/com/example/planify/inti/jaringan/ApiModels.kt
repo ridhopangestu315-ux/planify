@@ -89,6 +89,8 @@ data class KegiatanDto(
     @SerializedName("kategori") val kategori: String? = null,
     @SerializedName("prioritas") val prioritas: String = "Sedang",
     @SerializedName("status") val status: String = "Pending",
+    @SerializedName("pengingat_aktif") val pengingatAktif: Int = 1,
+    @SerializedName("jumlah_lampiran") val jumlahLampiran: Int = 0,
     @SerializedName("created_at") val createdAt: String? = null,
     @SerializedName("updated_at") val updatedAt: String? = null
 )
@@ -101,8 +103,19 @@ data class KegiatanRequest(
     @SerializedName("waktu") val waktu: String? = null,
     @SerializedName("kategori") val kategori: String,
     @SerializedName("prioritas") val prioritas: String,
-    @SerializedName("status") val status: String = "Pending"
+    @SerializedName("status") val status: String = "Pending",
+    @SerializedName("pengingat_aktif") val pengingatAktif: Boolean = true
 )
+
+data class KegiatanLampiranDto(
+    @SerializedName("id") val id: Long,
+    @SerializedName("kegiatan_id") val kegiatanId: Long,
+    @SerializedName("nama_file") val namaFile: String,
+    @SerializedName("mime_type") val mimeType: String,
+    @SerializedName("ukuran_file") val ukuranFile: Long
+)
+data class KegiatanLampiranListData(@SerializedName("lampiran") val lampiran: List<KegiatanLampiranDto>)
+data class KegiatanLampiranData(@SerializedName("lampiran") val lampiran: KegiatanLampiranDto)
 
 data class KegiatanStatusRequest(
     @SerializedName("status") val status: String

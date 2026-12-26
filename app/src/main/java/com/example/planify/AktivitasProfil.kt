@@ -80,6 +80,9 @@ class AktivitasProfil : AppCompatActivity() {
             val intent = Intent(this, AktivitasBahasa::class.java)
             startActivity(intent)
         }
+        binding.kartuDemoPermission.setOnClickListener {
+            startActivity(Intent(this, AktivitasDemoPermission::class.java))
+        }
     }
 
     override fun onResume() {

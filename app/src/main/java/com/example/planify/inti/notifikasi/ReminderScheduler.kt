@@ -51,6 +51,10 @@ object ReminderScheduler {
     }
 
     fun scheduleActivity(context: Context, item: KegiatanDto, minutesBefore: Int) {
+        if (item.status != "Pending" || item.pengingatAktif == 0) {
+            cancelActivity(context, item.id)
+            return
+        }
         val time = item.waktu?.take(5) ?: run {
             cancelActivity(context, item.id)
             return

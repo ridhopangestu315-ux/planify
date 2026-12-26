@@ -1,6 +1,11 @@
 ﻿package com.example.planify.inti.jaringan
 
+import okhttp3.MultipartBody
+import okhttp3.ResponseBody
 import retrofit2.Response
+import retrofit2.http.Multipart
+import retrofit2.http.Part
+import retrofit2.http.Streaming
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -50,6 +55,16 @@ interface ApiService {
     suspend fun updateKegiatanStatus(@Path("id") id: Long, @Body request: KegiatanStatusRequest): Response<ApiResponse<KegiatanData>>
     @DELETE("api/kegiatan/{id}")
     suspend fun deleteKegiatan(@Path("id") id: Long): Response<ApiResponse<Map<String, String>>>
+    @GET("api/kegiatan/{id}/lampiran")
+    suspend fun getLampiranKegiatan(@Path("id") id: Long): Response<ApiResponse<KegiatanLampiranListData>>
+    @Multipart
+    @POST("api/kegiatan/{id}/lampiran")
+    suspend fun uploadLampiranKegiatan(@Path("id") id: Long, @Part file: MultipartBody.Part): Response<ApiResponse<KegiatanLampiranData>>
+    @Streaming
+    @GET("api/kegiatan/{id}/lampiran/{lampiranId}")
+    suspend fun downloadLampiranKegiatan(@Path("id") id: Long, @Path("lampiranId") lampiranId: Long): Response<ResponseBody>
+    @DELETE("api/kegiatan/{id}/lampiran/{lampiranId}")
+    suspend fun deleteLampiranKegiatan(@Path("id") id: Long, @Path("lampiranId") lampiranId: Long): Response<ApiResponse<Map<String, String>>>
 
     @GET("api/jadwal")
     suspend fun getJadwal(@Query("hari") hari: String? = null): Response<ApiResponse<JadwalListData>>

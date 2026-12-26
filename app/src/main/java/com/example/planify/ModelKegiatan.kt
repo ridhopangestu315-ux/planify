@@ -9,5 +9,6 @@ data class ModelKegiatan(
     var sudahSelesai: Boolean,
     val waktuKegiatan: String = "",
     val kategori: String = "",
-    val prioritas: String = "Sedang"
+    val prioritas: String = "Sedang",
+    val jumlahLampiran: Int = 0
 )

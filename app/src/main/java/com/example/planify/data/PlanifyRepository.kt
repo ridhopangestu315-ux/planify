@@ -15,6 +15,10 @@ import com.example.planify.inti.jaringan.KegiatanDto
 import com.example.planify.inti.jaringan.KegiatanListData
 import com.example.planify.inti.jaringan.KegiatanRequest
 import com.example.planify.inti.jaringan.KegiatanStatusRequest
+import com.example.planify.inti.jaringan.KegiatanLampiranDto
+import okhttp3.MultipartBody
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.planify.inti.jaringan.RetrofitClient
 import com.example.planify.inti.sesi.SessionManager
 import retrofit2.Response
@@ -43,6 +47,23 @@ class PlanifyRepository(sessionManager: SessionManager) {
     suspend fun updateKegiatanStatus(id: Long, status: String): KegiatanDto =
         data(api.updateKegiatanStatus(id, KegiatanStatusRequest(status))).kegiatan
     suspend fun deleteKegiatan(id: Long) { data(api.deleteKegiatan(id)) }
+    suspend fun getLampiranKegiatan(id: Long): List<KegiatanLampiranDto> = data(api.getLampiranKegiatan(id)).lampiran
+    suspend fun uploadLampiranKegiatan(id: Long, file: MultipartBody.Part): KegiatanLampiranDto =
+        data(api.uploadLampiranKegiatan(id, file)).lampiran
+    suspend fun downloadLampiranKegiatan(id: Long, lampiranId: Long): ByteArray {
+        val response = api.downloadLampiranKegiatan(id, lampiranId)
+        if (!response.isSuccessful) {
+            response.errorBody()?.close()
+            throw ApiHttpFailure(response.code())
+        }
+        val body = response.body() ?: throw ApiInvalidResponse()
+        return withContext(Dispatchers.IO) {
+            body.use { it.bytes() }
+        }
+    }
+    suspend fun deleteLampiranKegiatan(id: Long, lampiranId: Long) {
+        data(api.deleteLampiranKegiatan(id, lampiranId))
+    }
 
     suspend fun getJadwal(hari: String? = null): List<JadwalDto> = data(api.getJadwal(hari)).jadwal
     suspend fun getJadwal(id: Long): JadwalDto = data(api.getJadwal(id)).jadwal
