@@ -27,7 +27,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.text.ParsePosition
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 class AktivitasKegiatan : AppCompatActivity() {
@@ -78,7 +80,7 @@ class AktivitasKegiatan : AppCompatActivity() {
 
     private fun aturFilter() {
         binding.filterSemuaKegiatan.setOnClickListener { pilihFilter(0, "Semua") }
-        binding.filterPendingKegiatan.setOnClickListener { pilihFilter(1, "Pending") }
+        binding.filterBelumSelesaiKegiatan.setOnClickListener { pilihFilter(1, "Belum Selesai") }
         binding.filterSelesaiKegiatan.setOnClickListener { pilihFilter(2, "Selesai") }
         aturTombolFilter(0)
     }
@@ -90,7 +92,7 @@ class AktivitasKegiatan : AppCompatActivity() {
     }
 
     private fun aturTombolFilter(index: Int) {
-        val buttons = listOf(binding.filterSemuaKegiatan, binding.filterPendingKegiatan, binding.filterSelesaiKegiatan)
+        val buttons = listOf(binding.filterSemuaKegiatan, binding.filterBelumSelesaiKegiatan, binding.filterSelesaiKegiatan)
         buttons.forEachIndexed { i, button ->
             val selected = i == index
             button.setBackgroundResource(if (selected) R.drawable.latar_filter_aktif else R.drawable.latar_filter_tidak_aktif)
@@ -141,32 +143,70 @@ class AktivitasKegiatan : AppCompatActivity() {
     }
 
     private fun keModel(dto: KegiatanDto): ModelKegiatan {
-        val formattedDate = runCatching {
-            val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(dto.tanggal)
-            parsed?.let { SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")).format(it) } ?: dto.tanggal
-        }.getOrDefault(dto.tanggal)
-        return ModelKegiatan(
+        val rawDate = dto.tanggal?.trim().orEmpty()
+        val parsedDate = parseStrict(rawDate, "yyyy-MM-dd")
+        val formattedDate = parsedDate?.let { SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")).format(it) }
+            ?: rawDate.ifBlank { "Tanpa Deadline" }
+        val statusSelesai = dto.status.equals("Selesai", ignoreCase = true) ||
+            dto.status.equals("completed", ignoreCase = true)
+        val deadline = rawDate.takeIf { parsedDate != null }?.let { deadlineMillis(it, dto.waktu) }
+        val model = ModelKegiatan(
             idKegiatan = dto.id.toString(),
             namaKegiatan = dto.judul,
             deskripsiKegiatan = dto.deskripsi.orEmpty(),
             tanggalKegiatan = formattedDate,
-            statusKegiatan = dto.status,
-            sudahSelesai = dto.status == "Selesai",
+            statusKegiatan = if (statusSelesai) "Selesai" else "Belum Selesai",
+            sudahSelesai = statusSelesai,
             waktuKegiatan = dto.waktu.orEmpty().take(5),
             kategori = dto.kategori.orEmpty(),
             prioritas = dto.prioritas,
-            jumlahLampiran = dto.jumlahLampiran
+            jumlahLampiran = dto.jumlahLampiran,
+            deadlineMillis = deadline,
+            diperbaruiMillis = parseUpdatedAt(dto.updatedAt)
+        )
+        val now = System.currentTimeMillis()
+        return model.copy(
+            labelDeadline = labelDeadline(model, now),
+            deadlineTerlambat = !model.sudahSelesai && model.deadlineMillis?.let { it < now } == true
         )
     }
 
+    private fun parseStrict(value: String, pattern: String): Date? {
+        if (value.isBlank()) return null
+        val formatter = SimpleDateFormat(pattern, Locale.ROOT).apply { isLenient = false }
+        val position = ParsePosition(0)
+        val parsed = formatter.parse(value, position) ?: return null
+        return parsed.takeIf { position.index == value.length }
+    }
+
+    private fun deadlineMillis(date: String, time: String?): Long? =
+        DeadlineClassifier.parseDeadline(date, time)
+
+    private fun parseUpdatedAt(value: String?): Long? {
+        val raw = value?.trim()?.takeIf(String::isNotEmpty) ?: return null
+        val patterns = listOf(
+            "yyyy-MM-dd HH:mm:ss",
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ss"
+        )
+        return patterns.firstNotNullOfOrNull { pattern -> parseStrict(raw, pattern)?.time }
+    }
+
+    private fun labelDeadline(item: ModelKegiatan, nowMillis: Long): String =
+        DeadlineClassifier.label(item.deadlineMillis, item.sudahSelesai, nowMillis)
+
+    private fun urutkanKegiatan(items: List<ModelKegiatan>): List<ModelKegiatan> =
+        DeadlineClassifier.sort(items, System.currentTimeMillis())
+
     private fun terapkanFilter() {
         val filtered = when (filterAktif) {
-            "Pending" -> daftarKegiatan.filter { !it.sudahSelesai }
+            "Belum Selesai" -> daftarKegiatan.filterNot { it.sudahSelesai }
             "Selesai" -> daftarKegiatan.filter { it.sudahSelesai }
             else -> daftarKegiatan
         }
-        adaptorKegiatan.perbaruiData(filtered)
-        binding.teksJumlahTugasAktif.text = "${daftarKegiatan.count { !it.sudahSelesai }} tugas aktif"
+        adaptorKegiatan.perbaruiData(urutkanKegiatan(filtered))
+        binding.teksJumlahTugasAktif.text = "${filtered.size} kegiatan"
         binding.tataLetakKosongKegiatan.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
         binding.recyclerViewKegiatan.visibility = if (filtered.isEmpty()) View.GONE else View.VISIBLE
     }

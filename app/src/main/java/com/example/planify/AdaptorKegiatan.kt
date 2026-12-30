@@ -30,28 +30,61 @@ class AdaptorKegiatan(
         } else {
             binding.teksNamaItemKegiatan.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
         }
-        binding.teksDeskripsiItemKegiatan.text = kegiatan.deskripsiKegiatan.ifBlank { "Tanpa deskripsi" }
+        val category = kegiatan.kategori.trim()
+        val description = kegiatan.deskripsiKegiatan.trim()
+        binding.teksDeskripsiItemKegiatan.text = when {
+            category.isNotEmpty() && description.isNotEmpty() -> "$category • $description"
+            category.isNotEmpty() -> category
+            description.isNotEmpty() -> "Tanpa kategori • $description"
+            else -> "Tanpa deskripsi"
+        }
         binding.teksTanggalKegiatan.text = kegiatan.tanggalKegiatan
+        binding.teksTanggalKegiatan.setTextColor(
+            (if (kegiatan.deadlineTerlambat) "#B91C1C" else "#34445F").toColorInt()
+        )
+        binding.teksDeadlineKegiatan.text = kegiatan.labelDeadline
+        binding.teksDeadlineKegiatan.visibility =
+            if (kegiatan.labelDeadline.isBlank()) View.GONE else View.VISIBLE
+        val (deadlineTextColor, deadlineBackground) = when (kegiatan.labelDeadline) {
+            "Terlambat" -> "#B91C1C" to "#FEE2E2"
+            "Hari ini" -> "#1D4ED8" to "#DBEAFE"
+            "Besok" -> "#B45309" to "#FEF3C7"
+            "2 Hari Lagi" -> "#15803D" to "#DCFCE7"
+            else -> if (kegiatan.labelDeadline.endsWith(" Hari Lagi")) {
+                "#0369A1" to "#E0F2FE"
+            } else {
+                "#64748B" to "#F1F5F9"
+            }
+        }
+        binding.teksDeadlineKegiatan.setTextColor(deadlineTextColor.toColorInt())
+        binding.teksDeadlineKegiatan.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = 18f
+            setColor(deadlineBackground.toColorInt())
+        }
         binding.teksWaktuKegiatan.text = kegiatan.waktuKegiatan
         binding.teksWaktuKegiatan.visibility = if (kegiatan.waktuKegiatan.isBlank()) View.GONE else View.VISIBLE
         binding.teksLampiranKegiatan.text = "${kegiatan.jumlahLampiran} file"
-        binding.teksLampiranKegiatan.visibility = if (kegiatan.jumlahLampiran > 0) View.VISIBLE else View.GONE
+        val lampiranVisibility = if (kegiatan.jumlahLampiran > 0) View.VISIBLE else View.GONE
+        binding.iconLampiranKegiatan.visibility = lampiranVisibility
+        binding.teksLampiranKegiatan.visibility = lampiranVisibility
         val priorityColor = when (kegiatan.prioritas) {
             "Rendah" -> "#16A34A"
             "Tinggi" -> "#EF4444"
             else -> "#2563EB"
         }
-        binding.viewAksenKegiatan.setBackgroundColor(priorityColor.toColorInt())
-        binding.teksPrioritasKegiatan.text = if (kegiatan.sudahSelesai) "Selesai" else kegiatan.prioritas
-        binding.teksPrioritasKegiatan.setTextColor((if (kegiatan.sudahSelesai) "#15803D" else priorityColor).toColorInt())
-        binding.teksPrioritasKegiatan.setBackgroundResource(
-            if (kegiatan.sudahSelesai) R.drawable.latar_prioritas_rendah
-            else when (kegiatan.prioritas) {
-                "Rendah" -> R.drawable.latar_prioritas_rendah
-                "Tinggi" -> R.drawable.latar_prioritas_tinggi
-                else -> R.drawable.latar_prioritas_sedang
-            }
+        binding.viewAksenKegiatan.setBackgroundColor(
+            (if (kegiatan.sudahSelesai) "#16A34A" else priorityColor).toColorInt()
         )
+        binding.teksStatusKegiatan.text = if (kegiatan.sudahSelesai) "Selesai" else "Belum Selesai"
+        val statusColor = if (kegiatan.sudahSelesai) "#15803D" else "#1D4ED8"
+        binding.teksStatusKegiatan.setTextColor(statusColor.toColorInt())
+        binding.teksStatusKegiatan.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = 18f
+            setColor(if (kegiatan.sudahSelesai) "#DCFCE7".toColorInt() else "#EFF6FF".toColorInt())
+            setStroke(1, statusColor.toColorInt())
+        }
         binding.checkboxSelesai.setOnCheckedChangeListener(null)
         binding.checkboxSelesai.isChecked = kegiatan.sudahSelesai
         binding.checkboxSelesai.setOnCheckedChangeListener { button, checked ->

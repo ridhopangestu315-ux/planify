@@ -84,7 +84,7 @@ data class KegiatanDto(
     @SerializedName("id") val id: Long,
     @SerializedName("judul") val judul: String,
     @SerializedName("deskripsi") val deskripsi: String? = null,
-    @SerializedName("tanggal") val tanggal: String,
+    @SerializedName("tanggal") val tanggal: String? = null,
     @SerializedName("waktu") val waktu: String? = null,
     @SerializedName("kategori") val kategori: String? = null,
     @SerializedName("prioritas") val prioritas: String = "Sedang",

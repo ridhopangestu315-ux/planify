@@ -72,8 +72,11 @@ class AktivitasDetailKegiatan : AppCompatActivity() {
                 val attachments = repository.getLampiranKegiatan(kegiatanId)
                 binding.teksNamaDetailKegiatan.text = item.judul
                 binding.teksDeskripsiDetailKegiatan.text = item.deskripsi?.takeIf(String::isNotBlank) ?: "Tanpa deskripsi"
-                val date = runCatching { SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(item.tanggal) }.getOrNull()
-                binding.teksTanggalDetailKegiatan.text = "Deadline: " + (date?.let { SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")).format(it) } ?: item.tanggal)
+                val rawDate = item.tanggal?.takeIf(String::isNotBlank)
+                val date = rawDate?.let { value ->
+                    runCatching { SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(value) }.getOrNull()
+                }
+                binding.teksTanggalDetailKegiatan.text = "Deadline: " + (date?.let { SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")).format(it) } ?: rawDate ?: "Tanpa Deadline")
                 binding.teksWaktuDetailKegiatan.text = item.waktu?.take(5)?.let { "Waktu: $it" } ?: "Waktu: Tidak ditentukan"
                 binding.teksPrioritasDetailKegiatan.text = "Prioritas: ${item.prioritas}"
                 binding.teksKategoriDetailKegiatan.text = "Kategori: ${item.kategori ?: "Tanpa kategori"}"

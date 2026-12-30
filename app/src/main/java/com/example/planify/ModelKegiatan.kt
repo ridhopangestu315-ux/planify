@@ -10,5 +10,9 @@ data class ModelKegiatan(
     val waktuKegiatan: String = "",
     val kategori: String = "",
     val prioritas: String = "Sedang",
-    val jumlahLampiran: Int = 0
+    val jumlahLampiran: Int = 0,
+    val deadlineMillis: Long? = null,
+    val diperbaruiMillis: Long? = null,
+    val labelDeadline: String = "",
+    val deadlineTerlambat: Boolean = false
 )

@@ -51,7 +51,7 @@ object ReminderScheduler {
     }
 
     fun scheduleActivity(context: Context, item: KegiatanDto, minutesBefore: Int) {
-        if (item.status != "Pending" || item.pengingatAktif == 0) {
+        if (!ActivityToneSettings.load(context).enabled || item.status != "Pending" || item.pengingatAktif == 0) {
             cancelActivity(context, item.id)
             return
         }
@@ -59,8 +59,12 @@ object ReminderScheduler {
             cancelActivity(context, item.id)
             return
         }
+        val date = item.tanggal?.takeIf { it.isNotBlank() } ?: run {
+            cancelActivity(context, item.id)
+            return
+        }
         val minutes = minutesBefore.coerceIn(0, 1440)
-        val due = parseDateTime(item.tanggal, time) ?: run {
+        val due = parseDateTime(date, time) ?: run {
             cancelActivity(context, item.id)
             return
         }
@@ -70,7 +74,7 @@ object ReminderScheduler {
             return
         }
         save(context, mapOf(
-            "activity.${item.id}.date" to item.tanggal,
+            "activity.${item.id}.date" to date,
             "activity.${item.id}.time" to time,
             "activity.${item.id}.title" to item.judul,
             "activity.${item.id}.minutes" to minutes.toString()
@@ -88,7 +92,49 @@ object ReminderScheduler {
 
     fun cancelActivity(context: Context, id: Long) {
         cancel(context, requestId("activity", id))
+        NotificationManagerCompat.from(context).cancel(requestId("activity", id))
         remove(context, "activity.$id.")
+    }
+
+    fun cancelAllActivities(context: Context) {
+        val prefs = context.getSharedPreferences(SCHEDULES, Context.MODE_PRIVATE)
+        val ids = prefs.all.keys.mapNotNull { key ->
+            val parts = key.split('.')
+            parts.getOrNull(1)?.toLongOrNull()?.takeIf { parts.firstOrNull() == "activity" }
+        }.distinct()
+        ids.forEach { cancelActivity(context, it) }
+    }
+
+    fun syncActivityReminders(context: Context, items: List<KegiatanDto>, minutesBefore: Int) {
+        if (!ActivityToneSettings.load(context).enabled) {
+            cancelAllActivities(context)
+            return
+        }
+        val prefs = context.getSharedPreferences(SCHEDULES, Context.MODE_PRIVATE)
+        val existingIds = prefs.all.keys.mapNotNull { key ->
+            val parts = key.split('.')
+            parts.getOrNull(1)?.toLongOrNull()?.takeIf { parts.firstOrNull() == "activity" }
+        }.distinct()
+        val incomingIds = items.map { it.id }.toSet()
+        existingIds.filterNot { it in incomingIds }.forEach { cancelActivity(context, it) }
+        items.forEach { item ->
+            if (item.status == "Pending" && item.pengingatAktif != 0) scheduleActivity(context, item, minutesBefore)
+            else cancelActivity(context, item.id)
+        }
+    }
+
+    fun prepareActivityChannel(context: Context, settings: ActivityToneSettings.Settings = ActivityToneSettings.load(context)) {
+        if (Build.VERSION.SDK_INT < 26) return
+        val effective = ActivityToneSettings.effectiveForPlayback(context, settings)
+        val sound = if (effective.customSelected) effective.customUri else ActivityToneSettings.defaultAlarmUri(context)
+        require(sound != null) { "File MP3 custom tidak tersedia." }
+        createChannel(
+            context,
+            ActivityToneSettings.channelId(effective),
+            sound,
+            effective.vibrate,
+            "Pengingat Kegiatan"
+        )
     }
 
     internal fun restoreAfterBoot(context: Context) {
@@ -123,17 +169,21 @@ object ReminderScheduler {
                 scheduleWeeklyAlarm(context, id, title, dayName, time, minutes, day)
             }
         }
-        prefs.all.keys.filter { it.startsWith("activity.") && it.endsWith(".date") }.forEach { dateKey ->
-            val parts = dateKey.split('.')
-            val id = parts.getOrNull(1)?.toLongOrNull() ?: return@forEach
-            val date = prefs.getString(dateKey, null) ?: return@forEach
-            val time = prefs.getString("activity.$id.time", null) ?: return@forEach
-            val title = prefs.getString("activity.$id.title", null) ?: return@forEach
-            val minutes = prefs.getString("activity.$id.minutes", null)?.toIntOrNull() ?: 10
-            val due = parseDateTime(date, time) ?: return@forEach
-            val trigger = due - minutes * 60_000L
-            if (trigger > System.currentTimeMillis()) scheduleActivityAlarm(context, id, title, trigger)
-            else cancelActivity(context, id)
+        if (!ActivityToneSettings.load(context).enabled) {
+            cancelAllActivities(context)
+        } else {
+            prefs.all.keys.filter { it.startsWith("activity.") && it.endsWith(".date") }.forEach { dateKey ->
+                val parts = dateKey.split('.')
+                val id = parts.getOrNull(1)?.toLongOrNull() ?: return@forEach
+                val date = prefs.getString(dateKey, null) ?: return@forEach
+                val time = prefs.getString("activity.$id.time", null) ?: return@forEach
+                val title = prefs.getString("activity.$id.title", null) ?: return@forEach
+                val minutes = prefs.getString("activity.$id.minutes", null)?.toIntOrNull() ?: 10
+                val due = parseDateTime(date, time) ?: return@forEach
+                val trigger = due - minutes * 60_000L
+                if (trigger > System.currentTimeMillis()) scheduleActivityAlarm(context, id, title, trigger)
+                else cancelActivity(context, id)
+            }
         }
     }
 
@@ -146,9 +196,27 @@ object ReminderScheduler {
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) return
+        val activitySettings = if (type == "activity") ActivityToneSettings.load(context) else null
+        if (type == "activity" && activitySettings?.enabled == false) return
+        val effectiveActivitySettings = activitySettings?.let { ActivityToneSettings.effectiveForPlayback(context, it) }
         val tone = if (type == "weekly") ScheduleToneSettings.selected(context) else null
-        val channelId = if (tone != null) ScheduleToneSettings.channelId(context, tone) else CHANNEL_ID
-        createChannel(context, channelId, tone?.uri)
+        val activitySound = effectiveActivitySettings?.let { settings ->
+            if (settings.customSelected) settings.customUri else ActivityToneSettings.defaultAlarmUri(context)
+        }
+        val channelId = when {
+            tone != null -> ScheduleToneSettings.channelId(context, tone)
+            effectiveActivitySettings != null -> ActivityToneSettings.channelId(effectiveActivitySettings)
+            else -> CHANNEL_ID
+        }
+        val channelSound = tone?.uri ?: activitySound
+        val vibrate = effectiveActivitySettings?.vibrate ?: true
+        createChannel(
+            context,
+            channelId,
+            channelSound,
+            vibrate,
+            if (effectiveActivitySettings != null) "Pengingat Kegiatan" else null
+        )
         val openApp = PendingIntent.getActivity(
             context, requestId("open", id),
             Intent(context, AktivitasUtama::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -163,7 +231,13 @@ object ReminderScheduler {
             .setContentIntent(openApp)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-        if (Build.VERSION.SDK_INT < 26 && tone != null) notificationBuilder.setSound(tone.uri)
+        if (Build.VERSION.SDK_INT < 26) {
+            val preChannelSound = tone?.uri ?: activitySound
+            if (preChannelSound != null) notificationBuilder.setSound(preChannelSound)
+            if (effectiveActivitySettings != null) {
+                notificationBuilder.setVibrate(if (effectiveActivitySettings.vibrate) longArrayOf(0, 250, 120, 250) else longArrayOf(0))
+            }
+        }
         val notification = notificationBuilder.build()
         NotificationManagerCompat.from(context).notify(requestId(type, id), notification)
     }
@@ -187,9 +261,12 @@ object ReminderScheduler {
         })
     }
 
-    private fun parseDateTime(date: String, time: String): Long? = runCatching {
-        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).parse("$date $time")?.time
-    }.getOrNull()
+    private fun parseDateTime(date: String?, time: String): Long? {
+        val cleanDate = date?.takeIf { it.isNotBlank() } ?: return null
+        return runCatching {
+            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).parse("$cleanDate $time")?.time
+        }.getOrNull()
+    }
 
     private fun save(context: Context, values: Map<String, String>) {
         context.getSharedPreferences(SCHEDULES, Context.MODE_PRIVATE).edit().apply {
@@ -260,18 +337,29 @@ object ReminderScheduler {
     private fun requestId(type: String, id: Long, suffix: String = ""): Int =
         ((if (suffix.isEmpty()) "$type:$id" else "$type:$id:$suffix").hashCode() and 0x7fffffff)
 
-    private fun createChannel(context: Context, channelId: String, soundUri: Uri?) {
+    private fun createChannel(
+        context: Context,
+        channelId: String,
+        soundUri: Uri?,
+        vibrationEnabled: Boolean = true,
+        visibleName: String? = null
+    ) {
         if (Build.VERSION.SDK_INT >= 26) {
             val manager = context.getSystemService(android.app.NotificationManager::class.java) ?: return
             if (manager.getNotificationChannel(channelId) != null) return
             val channel = android.app.NotificationChannel(
                 channelId,
-                if (channelId == CHANNEL_ID) "Pengingat Planify" else "Nada Jadwal Planify",
+                visibleName ?: if (channelId == CHANNEL_ID) "Pengingat Planify" else "Nada Jadwal Planify",
                 android.app.NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Pengingat Planify. Ubah suara melalui pengaturan notifikasi Android."
+                description = visibleName?.let { "Notifikasi pengingat untuk kegiatan Planify." }
+                    ?: "Pengingat Planify. Ubah suara melalui pengaturan notifikasi Android."
                 if (soundUri != null) {
                     setSound(soundUri, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+                }
+                if (visibleName != null) {
+                    enableVibration(vibrationEnabled)
+                    setVibrationPattern(if (vibrationEnabled) longArrayOf(0, 250, 120, 250) else longArrayOf(0))
                 }
             }
             manager.createNotificationChannel(channel)

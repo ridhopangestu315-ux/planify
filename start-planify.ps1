@@ -121,13 +121,16 @@ function Get-MdnsEndpoints {
 function Test-PhoneAddress {
     param([string]$Address)
     if ($Address -notmatch '^((?:\d{1,3}\.){3}\d{1,3}):(\d{1,5})$') { return $false }
-    $parsedIp = $null
-    if (-not [System.Net.IPAddress]::TryParse($Matches[1], [ref]$parsedIp)) { return $false }
-    $port = [int]$Matches[2]
-    return $parsedIp.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork -and
-        $Matches[1] -ne '127.0.0.1' -and
-        -not $Matches[1].StartsWith('169.254.') -and
-        $port -ge 1 -and $port -le 65535
+    $octets = @($Matches[1].Split('.'))
+    foreach ($octet in $octets) {
+        $value = 0
+        if (-not [int]::TryParse($octet, [ref]$value) -or $value -lt 0 -or $value -gt 255) { return $false }
+    }
+    $port = 0
+    if (-not [int]::TryParse($Matches[2], [ref]$port) -or $port -lt 1 -or $port -gt 65535) { return $false }
+    $ip = $Matches[1].Split('.')
+    if ([int]$ip[0] -eq 127 -or ([int]$ip[0] -eq 169 -and [int]$ip[1] -eq 254)) { return $false }
+    return $true
 }
 function Get-LaptopIPv4 {
     try {
@@ -188,22 +191,146 @@ function Test-Health {
     }
 }
 function Connect-WifiDevice {
-    param([string]$Address)
+    param([string]$Address, [switch]$Quiet)
     if (-not (Test-PhoneAddress $Address)) {
+        if ($Quiet) { Write-Status 'WARN' 'Endpoint debugging Wi-Fi tidak valid.'; return $null }
         Stop-PlanifySetup "Alamat Wi-Fi tidak valid: $Address. Gunakan IP_HP:PORT_DEBUG, bukan pairing port."
     }
     $connect = @(& $AdbPath connect $Address 2>&1)
-    if ($LASTEXITCODE -ne 0 -or ($connect -join ' ') -match 'failed|cannot connect') {
-        Stop-PlanifySetup 'adb connect gagal. Untuk uji Wi-Fi murni, lepaskan kabel USB; periksa IP:port debugging, pairing, dan jaringan yang sama.'
+    $connectExit = $LASTEXITCODE
+    if ($connectExit -ne 0 -or ($connect -join ' ') -match '(?i)failed|cannot connect|unable to connect') {
+        if ($Quiet) { Write-Status 'WARN' "adb connect gagal untuk $Address."; return $null }
+        Stop-PlanifySetup "adb connect gagal untuk $Address. Periksa debugging port, Wireless Debugging, dan jaringan yang sama."
     }
     $rows = @(Get-AdbRows)
     $connected = @($rows | Where-Object { $_.Id -eq $Address -and $_.State -eq 'device' } | Select-Object -First 1)
-    if (-not $connected) { Stop-PlanifySetup 'Koneksi Wi-Fi belum berstatus device. Periksa status unauthorized/offline dan izin pada HP.' }
+    if (-not $connected) {
+        if ($Quiet) { Write-Status 'WARN' "Endpoint $Address belum berstatus ADB device."; return $null }
+        Stop-PlanifySetup 'Koneksi Wi-Fi belum berstatus device. Periksa status unauthorized/offline dan izin pada HP.'
+    }
     return $connected[0]
 }
 
+function Connect-WifiDeviceInteractive {
+    param(
+        [string]$Address,
+        [switch]$AllowPairing,
+        [switch]$ConfirmPairing
+    )
+
+    # Prefer a currently connected Wi-Fi device; never treat USB or emulator as Wi-Fi.
+    $wifiRows = @(Get-AdbRows | Where-Object { $_.Kind -eq 'WIFI' -and $_.State -eq 'device' })
+    if (-not [string]::IsNullOrWhiteSpace($Address)) {
+        $existing = @($wifiRows | Where-Object { $_.Id -eq $Address } | Select-Object -First 1)
+        if ($existing.Count -gt 0) {
+            Write-Status 'PASS' "Wireless Debugging sudah terhubung: $($existing[0].Id)."
+            return $existing[0]
+        }
+    }
+    if ($wifiRows.Count -eq 1) {
+        Write-Status 'PASS' "Wireless Debugging sudah terhubung: $($wifiRows[0].Id)."
+        return $wifiRows[0]
+    }
+    if ($wifiRows.Count -gt 1) {
+        return Select-Candidate $wifiRows 'Pilih perangkat Wireless Debugging yang sudah terhubung.'
+    }
+
+    $mdnsEndpoints = @(Get-MdnsEndpoints)
+    $candidates = @()
+    if (-not [string]::IsNullOrWhiteSpace($Address) -and (Test-PhoneAddress $Address)) {
+        $candidates += [PSCustomObject]@{ Id = $Address; State = 'discovered'; Kind = 'WIFI' }
+    }
+    foreach ($endpoint in $mdnsEndpoints) {
+        if ((Test-PhoneAddress $endpoint.Id) -and -not @($candidates | Where-Object { $_.Id -eq $endpoint.Id })) {
+            $candidates += $endpoint
+        }
+    }
+    foreach ($candidate in $candidates) {
+        Write-Status 'INFO' "Mencoba endpoint Wireless Debugging $($candidate.Id)."
+        $connected = Connect-WifiDevice -Address $candidate.Id -Quiet
+        if ($connected) { return $connected }
+    }
+
+    # A previously paired phone can change its debugging port. Ask for that port before pairing again.
+    if (-not [string]::IsNullOrWhiteSpace($Address)) {
+        while ($true) {
+            $answer = Read-Host 'Endpoint lama gagal. Masukkan IP:PORT_DEBUG terbaru, atau kosong untuk lanjut'
+            if ([string]::IsNullOrWhiteSpace($answer)) { break }
+            $connected = Connect-WifiDevice -Address $answer.Trim() -Quiet
+            if ($connected) { return $connected }
+            Write-Host 'Koneksi belum berhasil. Periksa IP dan debugging port, lalu coba lagi.' -ForegroundColor Yellow
+        }
+    }
+
+    if (-not $AllowPairing) { return $null }
+    if ($ConfirmPairing) {
+        $confirm = Read-Host 'Tidak ada koneksi Wi-Fi aktif. Pair Wireless Debugging sekarang? [Y/N]'
+        if ($confirm -notmatch '^(?i:y|yes)$') { return $null }
+    }
+
+    Write-Host ''
+    Write-Host 'PAIRING ANDROID WIRELESS DEBUGGING' -ForegroundColor Cyan
+    Write-Host '1. Sambungkan HP dan laptop ke jaringan Wi-Fi yang sama.' -ForegroundColor Yellow
+    Write-Host '2. Buka Settings > Developer Options > Wireless Debugging.' -ForegroundColor Yellow
+    Write-Host '3. Pilih Pair device with pairing code.' -ForegroundColor Yellow
+    Write-Host 'Pairing port di bawah berbeda dari debugging connection port.' -ForegroundColor Yellow
+    while ($true) {
+        $pairIp = (Read-Host 'IP Address HP').Trim()
+        if (-not (Test-PhoneAddress ("$($pairIp):1"))) {
+            Write-Host 'IP harus IPv4 biasa, bukan localhost atau alamat link-local.' -ForegroundColor Yellow
+            continue
+        }
+        $pairPortText = Read-Host 'Pairing Port (1-65535)'
+        $pairPort = 0
+        if (-not [int]::TryParse($pairPortText, [ref]$pairPort) -or $pairPort -lt 1 -or $pairPort -gt 65535) {
+            Write-Host 'Pairing port harus berupa angka 1 sampai 65535.' -ForegroundColor Yellow
+            continue
+        }
+        $pairingCode = Read-Host 'Pairing Code'
+        if ([string]::IsNullOrWhiteSpace($pairingCode)) {
+            Write-Host 'Pairing code tidak boleh kosong.' -ForegroundColor Yellow
+            continue
+        }
+
+        $pairAddress = "$($pairIp):$pairPort"
+        $pairOutput = @(& $AdbPath pair $pairAddress $pairingCode 2>&1)
+        $pairExit = $LASTEXITCODE
+        $pairText = ($pairOutput -join ' ').Replace($pairingCode, '[REDACTED]')
+        $pairingCode = $null
+        if ($pairExit -eq 0 -and $pairText -match '(?i)successfully paired|already paired') {
+            Write-Status 'PASS' "Pairing Wireless Debugging berhasil pada $pairAddress."
+            break
+        }
+        Write-Status 'FAIL' "adb pair gagal (exit $pairExit): $pairText"
+        $retry = Read-Host 'Pairing gagal. Coba lagi? [Y/N]'
+        if ($retry -notmatch '^(?i:y|yes)$') { return $null }
+    }
+
+    while ($true) {
+        $debugPortText = Read-Host 'Debugging Connection Port dari halaman utama Wireless Debugging'
+        $debugPort = 0
+        if (-not [int]::TryParse($debugPortText, [ref]$debugPort) -or $debugPort -lt 1 -or $debugPort -gt 65535) {
+            Write-Host 'Debugging port harus berupa angka 1 sampai 65535.' -ForegroundColor Yellow
+            continue
+        }
+        $debugAddress = "$($pairIp):$debugPort"
+        if (-not (Test-PhoneAddress $debugAddress)) {
+            Write-Host 'Debugging endpoint tidak valid.' -ForegroundColor Yellow
+            continue
+        }
+        $connected = Connect-WifiDevice -Address $debugAddress -Quiet
+        if ($connected) { return $connected }
+        Write-Host 'adb connect belum berhasil. Pastikan menggunakan debugging connection port, bukan pairing port.' -ForegroundColor Yellow
+        $retryDebug = Read-Host 'Masukkan ulang debugging port? [Y/N]'
+        if ($retryDebug -match '^(?i:y|yes)$') { continue }
+        $retryPair = Read-Host 'Ulangi pairing? [Y/N]'
+        if ($retryPair -match '^(?i:y|yes)$') { $pairAgain = Connect-WifiDeviceInteractive -AllowPairing; return $pairAgain }
+        return $null
+    }
+}
+
 Write-Host ''
-Write-Host 'PLANIFY DEBUG STARTER' -ForegroundColor Cyan
+    Write-Host 'PLANIFY DEBUG STARTER' -ForegroundColor Cyan
 Write-Host ''
 $config = Read-LocalConfig
 if ([string]::IsNullOrWhiteSpace($Mode)) {
@@ -259,22 +386,9 @@ if ($Mode -eq 'USB') {
         $selected = Select-Candidate $wifiDevices 'Pilih perangkat Wireless Debugging.'
     }
     if (-not $selected) {
-        $address = $preferredAddress
-        if ([string]::IsNullOrWhiteSpace($address)) { $address = "$($config.PhoneAddress)" }
-        if ([string]::IsNullOrWhiteSpace($address)) {
-            if ($mdnsEndpoints.Count -gt 1) {
-                $chosen = Select-Candidate $mdnsEndpoints 'Pilih endpoint Wireless Debugging yang terpair.'
-                $address = $chosen.Id
-            } elseif ($mdnsEndpoints.Count -eq 1) {
-                $address = $mdnsEndpoints[0].Id
-                Write-Status 'INFO' "Endpoint terpair ditemukan: $address"
-            } else {
-                Write-Host 'Pairing dilakukan manual pada HP; masukkan IP:port debugging utama, bukan pairing port.' -ForegroundColor Yellow
-                $address = Read-Host 'IP_HP:PORT_DEBUG'
-            }
-        }
-        $selected = Connect-WifiDevice $address
-        $phoneAddressToSave = $address
+        $selected = Connect-WifiDeviceInteractive -Address $preferredAddress -AllowPairing
+        if (-not $selected) { Stop-PlanifySetup 'Wireless Debugging belum tersambung. Pairing atau koneksi debugging tidak berhasil.' }
+        $phoneAddressToSave = $selected.Id
     } else {
         Write-Status 'PASS' "Wireless Debugging terhubung: $($selected.Id)."
         if ($selected.Id -match '^\d{1,3}(?:\.\d{1,3}){3}:\d+$') { $phoneAddressToSave = $selected.Id }
@@ -316,25 +430,22 @@ if ($Mode -eq 'USB') {
         $resolvedMode = 'WIFI'; $laptop = Get-LaptopIPv4
         $laptopAddressToSave = $laptop.Address
         $baseUrl = "http://$($laptop.Address)/planify_api/"; $gradleTarget = 'device'
-    } elseif (-not [string]::IsNullOrWhiteSpace($PhoneAddress) -or
-        -not [string]::IsNullOrWhiteSpace("$($config.PhoneAddress)") -or $mdnsEndpoints.Count -gt 0) {
-        $address = $PhoneAddress
-        if ([string]::IsNullOrWhiteSpace($address)) { $address = "$($config.PhoneAddress)" }
-        if ([string]::IsNullOrWhiteSpace($address)) {
-            if ($mdnsEndpoints.Count -gt 1) { $address = (Select-Candidate $mdnsEndpoints 'Pilih endpoint Wireless Debugging yang terpair.').Id }
-            else { $address = $mdnsEndpoints[0].Id }
-        }
-        $selected = Connect-WifiDevice $address
-        Write-Status 'PASS' "AUTO menyambungkan Wi-Fi $($selected.Id), tanpa ADB Reverse."
-        $phoneAddressToSave = $address; $resolvedMode = 'WIFI'; $laptop = Get-LaptopIPv4
-        $laptopAddressToSave = $laptop.Address
-        $baseUrl = "http://$($laptop.Address)/planify_api/"; $gradleTarget = 'device'
-    } elseif ($emulators.Count -gt 0) {
-        $selected = Select-Candidate $emulators 'Beberapa emulator tersedia.'
-        Write-Status 'PASS' "AUTO memilih emulator $($selected.Id)."
-        $resolvedMode = 'EMULATOR'; $baseUrl = 'http://10.0.2.2/planify_api/'; $gradleTarget = 'emulator'
     } else {
-        Stop-PlanifySetup 'Tidak ada perangkat USB, Wi-Fi, atau emulator berstatus device. Pair HP manual dahulu atau mulai emulator.'
+        $preferredAddress = $PhoneAddress
+        if ([string]::IsNullOrWhiteSpace($preferredAddress)) { $preferredAddress = "$($config.PhoneAddress)" }
+        $selected = Connect-WifiDeviceInteractive -Address $preferredAddress -AllowPairing -ConfirmPairing
+        if ($selected) {
+            Write-Status 'PASS' "AUTO memilih Wi-Fi $($selected.Id), tanpa ADB Reverse."
+            $phoneAddressToSave = $selected.Id; $resolvedMode = 'WIFI'; $laptop = Get-LaptopIPv4
+            $laptopAddressToSave = $laptop.Address
+            $baseUrl = "http://$($laptop.Address)/planify_api/"; $gradleTarget = 'device'
+        } elseif ($emulators.Count -gt 0) {
+            $selected = Select-Candidate $emulators 'Tidak ada Wi-Fi. Pilih emulator.'
+            Write-Status 'PASS' "AUTO memilih emulator $($selected.Id)."
+            $resolvedMode = 'EMULATOR'; $baseUrl = 'http://10.0.2.2/planify_api/'; $gradleTarget = 'emulator'
+        } else {
+            Stop-PlanifySetup 'Tidak ada koneksi Wi-Fi. Aktifkan Wireless Debugging atau mulai emulator.'
+        }
     }
 }
 if (-not $selected -or $selected.State -ne 'device') { Stop-PlanifySetup "Target ADB tidak berstatus device: $($selected.Id)." }
