@@ -1,368 +1,303 @@
 package com.example.planify.inti.notifikasi
 
-import android.app.AlarmManager
-import android.app.PendingIntent
+import android.Manifest
+import android.content.pm.PackageManager
+import android.app.*
+import android.content.*
 import android.media.AudioAttributes
-import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.example.planify.AktivitasUtama
-import com.example.planify.R
-import com.example.planify.inti.jaringan.JadwalDto
-import com.example.planify.inti.jaringan.KegiatanDto
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
+import com.example.planify.*
+import com.google.gson.Gson
+import java.util.UUID
+
+private data class Entry(
+    val event: Event, val version: String = UUID.randomUUID().toString(),
+    val fired: Long = 0, val snooze: Long = 0, val armed: Long = 0
+)
 
 object ReminderScheduler {
-    private val WEEKDAYS = listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
-    private const val CHANNEL_ID = "planify_reminders"
-    private const val SCHEDULES = "PlanifyReminderSchedule"
-    private const val EXTRA_TYPE = "type"
-    private const val EXTRA_ID = "id"
-    private const val EXTRA_TITLE = "title"
-    private const val EXTRA_DAY = "day"
-    private const val EXTRA_TIME = "time"
-    private const val EXTRA_MINUTES = "minutes"
-
-    fun scheduleWeekly(context: Context, item: JadwalDto) {
-        if (item.pengingatAktif == 0) {
-            cancelWeekly(context, item.id)
-            return
+    private val gson = Gson()
+    fun prefs(c: Context) = c.getSharedPreferences("PlanifyPrefs", 0)
+    private fun cache(c: Context) = c.getSharedPreferences("reminder_index", 0)
+    fun revision(c: Context, weekly: Boolean) = cache(c).getLong("revision_$weekly", 0)
+    fun owner(c: Context) = cache(c).getString("owner", null)
+    fun minutes(c: Context, weekly: Boolean): Int {
+        val p = prefs(c)
+        if (weekly) return p.getInt("weekly_minutes", 0)
+        val legacy = when (p.getString("notif_kegiatan_waktu", null)) {
+            "1 jam sebelum" -> 60
+            "30 menit sebelum" -> 30
+            "5 menit sebelum" -> 5
+            else -> 10
         }
-        val days = WEEKDAYS.filter { it in item.hariAktif }
-        cancelWeekly(context, item.id)
-        if (days.isEmpty()) return
-        val time = item.jamMulai.take(5)
-        save(context, mapOf(
-            "weekly.${item.id}.day" to days.first(),
-            "weekly.${item.id}.days" to days.joinToString("|"),
-            "weekly.${item.id}.title" to item.namaJadwal,
-            "weekly.${item.id}.time" to time,
-            "weekly.${item.id}.minutes" to item.pengingatMenit.toString()
-        ))
-        days.forEach { dayName ->
-            val day = dayOfWeek(dayName) ?: return@forEach
-            scheduleWeeklyAlarm(context, item.id, item.namaJadwal, dayName, time, item.pengingatMenit, day)
-        }
+        return p.getInt("activity_minutes", legacy)
     }
 
-    fun scheduleActivity(context: Context, item: KegiatanDto, minutesBefore: Int) {
-        if (!ActivityToneSettings.load(context).enabled || item.status != "Pending" || item.pengingatAktif == 0) {
-            cancelActivity(context, item.id)
-            return
-        }
-        val time = item.waktu?.take(5) ?: run {
-            cancelActivity(context, item.id)
-            return
-        }
-        val date = item.tanggal?.takeIf { it.isNotBlank() } ?: run {
-            cancelActivity(context, item.id)
-            return
-        }
-        val minutes = minutesBefore.coerceIn(0, 1440)
-        val due = parseDateTime(date, time) ?: run {
-            cancelActivity(context, item.id)
-            return
-        }
-        val trigger = due - minutes * 60_000L
-        if (trigger <= System.currentTimeMillis()) {
-            cancelActivity(context, item.id)
-            return
-        }
-        save(context, mapOf(
-            "activity.${item.id}.date" to date,
-            "activity.${item.id}.time" to time,
-            "activity.${item.id}.title" to item.judul,
-            "activity.${item.id}.minutes" to minutes.toString()
-        ))
-        scheduleActivityAlarm(context, item.id, item.judul, trigger)
+    private fun read(c: Context, key: String) = cache(c).getString(key, null)?.let {
+        runCatching { gson.fromJson(it, Entry::class.java) }.getOrNull()
     }
 
-    fun cancelWeekly(context: Context, id: Long) {
-        cancel(context, requestId("schedule", id), Intent(context, ReminderReceiver::class.java))
-        WEEKDAYS.forEach { dayName ->
-            cancel(context, requestId("schedule", id, dayName), weeklyIntent(context, id, dayName))
+    private fun alarmIntent(c: Context, entry: Entry, snooze: Boolean): Intent {
+        val uri = Uri.parse("planify://alarm/${entry.version}/$snooze")
+        return Intent(c, ReminderReceiver::class.java).setData(uri)
+            .putExtra("key", entry.event.key).putExtra("version", entry.version).putExtra("later", snooze)
+    }
+
+    private fun cancel(c: Context, entry: Entry, dismiss: Boolean = true) {
+        val manager = c.getSystemService(AlarmManager::class.java)
+        for (later in listOf(false, true)) {
+            val pi = PendingIntent.getBroadcast(c, 0, alarmIntent(c, entry, later),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE) ?: continue
+            manager?.cancel(pi)
+            pi.cancel()
         }
-        remove(context, "weekly.$id.")
+        if (dismiss) NotificationManagerCompat.from(c).cancel(entry.event.key, 1)
     }
 
-    fun cancelActivity(context: Context, id: Long) {
-        cancel(context, requestId("activity", id))
-        NotificationManagerCompat.from(context).cancel(requestId("activity", id))
-        remove(context, "activity.$id.")
-    }
-
-    fun cancelAllActivities(context: Context) {
-        val prefs = context.getSharedPreferences(SCHEDULES, Context.MODE_PRIVATE)
-        val ids = prefs.all.keys.mapNotNull { key ->
-            val parts = key.split('.')
-            parts.getOrNull(1)?.toLongOrNull()?.takeIf { parts.firstOrNull() == "activity" }
-        }.distinct()
-        ids.forEach { cancelActivity(context, it) }
-    }
-
-    fun syncActivityReminders(context: Context, items: List<KegiatanDto>, minutesBefore: Int) {
-        if (!ActivityToneSettings.load(context).enabled) {
-            cancelAllActivities(context)
-            return
-        }
-        val prefs = context.getSharedPreferences(SCHEDULES, Context.MODE_PRIVATE)
-        val existingIds = prefs.all.keys.mapNotNull { key ->
-            val parts = key.split('.')
-            parts.getOrNull(1)?.toLongOrNull()?.takeIf { parts.firstOrNull() == "activity" }
-        }.distinct()
-        val incomingIds = items.map { it.id }.toSet()
-        existingIds.filterNot { it in incomingIds }.forEach { cancelActivity(context, it) }
-        items.forEach { item ->
-            if (item.status == "Pending" && item.pengingatAktif != 0) scheduleActivity(context, item, minutesBefore)
-            else cancelActivity(context, item.id)
-        }
-    }
-
-    fun prepareActivityChannel(context: Context, settings: ActivityToneSettings.Settings = ActivityToneSettings.load(context)) {
-        if (Build.VERSION.SDK_INT < 26) return
-        val effective = ActivityToneSettings.effectiveForPlayback(context, settings)
-        val sound = if (effective.customSelected) effective.customUri else ActivityToneSettings.defaultAlarmUri(context)
-        require(sound != null) { "File MP3 custom tidak tersedia." }
-        createChannel(
-            context,
-            ActivityToneSettings.channelId(effective),
-            sound,
-            effective.vibrate,
-            "Pengingat Kegiatan"
-        )
-    }
-
-    internal fun restoreAfterBoot(context: Context) {
-        val prefs = context.getSharedPreferences(SCHEDULES, Context.MODE_PRIVATE)
-        val weeklyIds = prefs.all.keys.mapNotNull { key ->
-            val parts = key.split('.')
-            parts.getOrNull(1)?.toLongOrNull()?.takeIf { parts.firstOrNull() == "weekly" }
-        }.distinct()
-        weeklyIds.forEach { id ->
-            val title = prefs.getString("weekly.$id.title", null) ?: return@forEach
-            val time = prefs.getString("weekly.$id.time", null) ?: return@forEach
-            val minutes = prefs.getString("weekly.$id.minutes", null)?.toIntOrNull() ?: 10
-            val days = prefs.getString("weekly.$id.days", null)
-                ?.split('|')
-                ?.filter { it in WEEKDAYS }
-                ?: prefs.getString("weekly.$id.day", null)?.let { legacyDay ->
-                    if (legacyDay == "Setiap Hari") WEEKDAYS else listOf(legacyDay).filter { it in WEEKDAYS }
-                }
-                ?: emptyList()
-            if (days.isNotEmpty()) {
-                cancelWeekly(context, id)
-                save(context, mapOf(
-                    "weekly.$id.day" to days.first(),
-                    "weekly.$id.days" to days.joinToString("|"),
-                    "weekly.$id.title" to title,
-                    "weekly.$id.time" to time,
-                    "weekly.$id.minutes" to minutes.toString()
-                ))
-            }
-            days.forEach dayLoop@{ dayName ->
-                val day = dayOfWeek(dayName) ?: return@dayLoop
-                scheduleWeeklyAlarm(context, id, title, dayName, time, minutes, day)
-            }
-        }
-        if (!ActivityToneSettings.load(context).enabled) {
-            cancelAllActivities(context)
+    // Versi sebelumnya memakai requestCode berbasis hash dan URI per hari.
+    // Bersihkan sekali, termasuk alarm yang tidak lagi ada di daftar server.
+    private fun migrateAlarms(c: Context) {
+        val prefs = prefs(c)
+        if (prefs.getBoolean("alarm_identity_v2", false)) return
+        val manager = c.getSystemService(AlarmManager::class.java) ?: return
+        val legacy = c.getSharedPreferences("PlanifyReminderSchedule", 0)
+        if (Build.VERSION.SDK_INT >= 34) {
+            manager.cancelAll()
         } else {
-            prefs.all.keys.filter { it.startsWith("activity.") && it.endsWith(".date") }.forEach { dateKey ->
-                val parts = dateKey.split('.')
-                val id = parts.getOrNull(1)?.toLongOrNull() ?: return@forEach
-                val date = prefs.getString(dateKey, null) ?: return@forEach
-                val time = prefs.getString("activity.$id.time", null) ?: return@forEach
-                val title = prefs.getString("activity.$id.title", null) ?: return@forEach
-                val minutes = prefs.getString("activity.$id.minutes", null)?.toIntOrNull() ?: 10
-                val due = parseDateTime(date, time) ?: return@forEach
-                val trigger = due - minutes * 60_000L
-                if (trigger > System.currentTimeMillis()) scheduleActivityAlarm(context, id, title, trigger)
-                else cancelActivity(context, id)
+            fun remove(identity: String, uri: Uri? = null) {
+                val intent = Intent(c, ReminderReceiver::class.java).setData(uri)
+                val pending = PendingIntent.getBroadcast(c, identity.hashCode() and Int.MAX_VALUE,
+                    intent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE) ?: return
+                manager.cancel(pending)
+                pending.cancel()
+            }
+            val ids = legacy.all.keys.mapNotNull { it.split('.').getOrNull(1)?.toLongOrNull() } +
+                cache(c).all.keys.mapNotNull { it.split('/').getOrNull(1)?.toLongOrNull() }
+            ids.distinct().forEach { id ->
+                remove("activity:$id")
+                remove("schedule:$id")
+                ReminderTime.days.forEach { day ->
+                    remove("schedule:$id:$day", Uri.parse("planify://reminder/schedule/$id/${day.lowercase()}"))
+                }
             }
         }
+        legacy.edit().clear().apply()
+        prefs.edit().putBoolean("alarm_identity_v2", true).apply()
     }
 
-    internal fun scheduleNextWeekly(context: Context, id: Long, title: String, dayName: String, time: String, minutes: Int) {
-        val day = dayOfWeek(dayName) ?: return
-        scheduleWeeklyAlarm(context, id, title, dayName, time, minutes, day)
+    @Synchronized fun reset(c: Context, login: Boolean) {
+        migrateAlarms(c)
+        cache(c).all.keys.filter { '/' in it }.forEach { read(c, it)?.let { e -> cancel(c, e) } }
+        NotificationManagerCompat.from(c).cancelAll()
+        cache(c).edit().clear().putString("owner", if (login) UUID.randomUUID().toString() else null).apply()
     }
 
-    internal fun showNotification(context: Context, id: Long, title: String, type: String) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) return
-        val activitySettings = if (type == "activity") ActivityToneSettings.load(context) else null
-        if (type == "activity" && activitySettings?.enabled == false) return
-        val effectiveActivitySettings = activitySettings?.let { ActivityToneSettings.effectiveForPlayback(context, it) }
-        val tone = if (type == "weekly") ScheduleToneSettings.selected(context) else null
-        val activitySound = effectiveActivitySettings?.let { settings ->
-            if (settings.customSelected) settings.customUri else ActivityToneSettings.defaultAlarmUri(context)
+    @Synchronized fun sync(c: Context, session: String?, weekly: Boolean, id: Long?, rows: List<*>) {
+        if (session == null || session != owner(c)) return
+        val prefix = (if (weekly) "j/" else "k/") + (id?.let { "$it/" } ?: "")
+        val stale = if (id == null) cache(c).all.keys.filter { it.startsWith(prefix) }.toMutableSet()
+            else if (weekly) ReminderTime.days.map { prefix + it }.filter { cache(c).contains(it) }.toMutableSet()
+            else mutableSetOf(prefix)
+        fun accept(e: Event) {
+            stale.remove(e.key)
+            val old = read(c, e.key)
+            if (old?.event == e && old.armed >= 0) return
+            if (old != null) cancel(c, old)
+            val sameStart = old != null && old.event.date == e.date && old.event.time == e.time
+            plan(c, Entry(e, fired = if (sameStart) old.fired else 0))
         }
-        val channelId = when {
-            tone != null -> ScheduleToneSettings.channelId(context, tone)
-            effectiveActivitySettings != null -> ActivityToneSettings.channelId(effectiveActivitySettings)
-            else -> CHANNEL_ID
+        rows.forEach { row -> reminderEvents(row).forEach(::accept) }
+        if (id == null) cache(c).edit().putLong("revision_$weekly", revision(c, weekly) + 1).apply()
+        stale.forEach { key ->
+            read(c, key)?.let { cancel(c, it) }
+            cache(c).edit().remove(key).apply()
         }
-        val channelSound = tone?.uri ?: activitySound
-        val vibrate = effectiveActivitySettings?.vibrate ?: true
-        createChannel(
-            context,
-            channelId,
-            channelSound,
-            vibrate,
-            if (effectiveActivitySettings != null) "Pengingat Kegiatan" else null
-        )
-        val openApp = PendingIntent.getActivity(
-            context, requestId("open", id),
-            Intent(context, AktivitasUtama::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val text = if (type == "weekly") "Pengingat jadwal Anda." else "Kegiatan Anda akan segera dimulai."
-        val notificationBuilder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(openApp)
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-        if (Build.VERSION.SDK_INT < 26) {
-            val preChannelSound = tone?.uri ?: activitySound
-            if (preChannelSound != null) notificationBuilder.setSound(preChannelSound)
-            if (effectiveActivitySettings != null) {
-                notificationBuilder.setVibrate(if (effectiveActivitySettings.vibrate) longArrayOf(0, 250, 120, 250) else longArrayOf(0))
-            }
-        }
-        val notification = notificationBuilder.build()
-        NotificationManagerCompat.from(context).notify(requestId(type, id), notification)
     }
 
-    private fun scheduleWeeklyAlarm(context: Context, id: Long, title: String, dayName: String, time: String, minutes: Int, day: Int) {
-        schedule(context, requestId("schedule", id, dayName), nextWeeklyTrigger(day, time, minutes), weeklyIntent(context, id, dayName).apply {
-            putExtra(EXTRA_TYPE, "weekly")
-            putExtra(EXTRA_ID, id)
-            putExtra(EXTRA_TITLE, title)
-            putExtra(EXTRA_DAY, dayName)
-            putExtra(EXTRA_TIME, time)
-            putExtra(EXTRA_MINUTES, minutes)
-        })
-    }
+    fun exact(c: Context) = Build.VERSION.SDK_INT < 31 ||
+        c.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
 
-    private fun scheduleActivityAlarm(context: Context, id: Long, title: String, trigger: Long) {
-        schedule(context, requestId("activity", id), trigger, Intent(context, ReminderReceiver::class.java).apply {
-            putExtra(EXTRA_TYPE, "activity")
-            putExtra(EXTRA_ID, id)
-            putExtra(EXTRA_TITLE, title)
-        })
-    }
-
-    private fun parseDateTime(date: String?, time: String): Long? {
-        val cleanDate = date?.takeIf { it.isNotBlank() } ?: return null
+    private fun set(c: Context, entry: Entry, time: Long, later: Boolean): Boolean {
+        val manager = c.getSystemService(AlarmManager::class.java) ?: return false
+        val pi = PendingIntent.getBroadcast(c, 0, alarmIntent(c, entry, later), PendingIntent.FLAG_IMMUTABLE)
         return runCatching {
-            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).parse("$cleanDate $time")?.time
-        }.getOrNull()
-    }
-
-    private fun save(context: Context, values: Map<String, String>) {
-        context.getSharedPreferences(SCHEDULES, Context.MODE_PRIVATE).edit().apply {
-            values.forEach { (key, value) -> putString(key, value) }
-        }.apply()
-    }
-
-    private fun remove(context: Context, prefix: String) {
-        val prefs = context.getSharedPreferences(SCHEDULES, Context.MODE_PRIVATE)
-        prefs.edit().apply {
-            prefs.all.keys.filter { it.startsWith(prefix) }.forEach(::remove)
-        }.apply()
-    }
-
-    private fun schedule(context: Context, requestCode: Int, time: Long, intent: Intent) {
-        val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
-        val pending = PendingIntent.getBroadcast(
-            context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pending)
-    }
-
-    private fun cancel(
-        context: Context,
-        requestCode: Int,
-        intent: Intent = Intent(context, ReminderReceiver::class.java)
-    ) {
-        val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
-        val pending = PendingIntent.getBroadcast(
-            context, requestCode, intent,
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-        ) ?: return
-        alarmManager.cancel(pending)
-        pending.cancel()
-    }
-
-    private fun nextWeeklyTrigger(dayOfWeek: Int, time: String, minutes: Int): Long {
-        val now = Calendar.getInstance()
-        val target = Calendar.getInstance().apply {
-            set(Calendar.DAY_OF_WEEK, dayOfWeek)
-            val parts = time.split(':')
-            set(Calendar.HOUR_OF_DAY, parts[0].toInt())
-            set(Calendar.MINUTE, parts[1].toInt())
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            add(Calendar.MINUTE, -minutes.coerceIn(0, 1440))
-            if (!after(now)) add(Calendar.DAY_OF_YEAR, 7)
-        }
-        return target.timeInMillis
-    }
-
-    private fun dayOfWeek(day: String): Int? = when (day) {
-        "Minggu" -> Calendar.SUNDAY
-        "Senin" -> Calendar.MONDAY
-        "Selasa" -> Calendar.TUESDAY
-        "Rabu" -> Calendar.WEDNESDAY
-        "Kamis" -> Calendar.THURSDAY
-        "Jumat" -> Calendar.FRIDAY
-        "Sabtu" -> Calendar.SATURDAY
-        else -> null
-    }
-
-    private fun weeklyIntent(context: Context, id: Long, dayName: String) =
-        Intent(context, ReminderReceiver::class.java).setData(
-            Uri.parse("planify://reminder/schedule/$id/${dayName.lowercase(Locale.ROOT)}")
-        )
-
-    private fun requestId(type: String, id: Long, suffix: String = ""): Int =
-        ((if (suffix.isEmpty()) "$type:$id" else "$type:$id:$suffix").hashCode() and 0x7fffffff)
-
-    private fun createChannel(
-        context: Context,
-        channelId: String,
-        soundUri: Uri?,
-        vibrationEnabled: Boolean = true,
-        visibleName: String? = null
-    ) {
-        if (Build.VERSION.SDK_INT >= 26) {
-            val manager = context.getSystemService(android.app.NotificationManager::class.java) ?: return
-            if (manager.getNotificationChannel(channelId) != null) return
-            val channel = android.app.NotificationChannel(
-                channelId,
-                visibleName ?: if (channelId == CHANNEL_ID) "Pengingat Planify" else "Nada Jadwal Planify",
-                android.app.NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = visibleName?.let { "Notifikasi pengingat untuk kegiatan Planify." }
-                    ?: "Pengingat Planify. Ubah suara melalui pengaturan notifikasi Android."
-                if (soundUri != null) {
-                    setSound(soundUri, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
-                }
-                if (visibleName != null) {
-                    enableVibration(vibrationEnabled)
-                    setVibrationPattern(if (vibrationEnabled) longArrayOf(0, 250, 120, 250) else longArrayOf(0))
-                }
+            if (Build.VERSION.SDK_INT < 31 || manager.canScheduleExactAlarms()) {
+                try {
+                    manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pi)
+                    return true
+                } catch (_: SecurityException) { /* Izin berubah saat memasang alarm. */ }
             }
-            manager.createNotificationChannel(channel)
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pi)
+        }.isSuccess
+    }
+
+    private fun enabled(c: Context, e: Event) = prefs(c).getBoolean("global", true) &&
+        if (e.weekly) prefs(c).getBoolean("weekly_enabled", true) else ActivityToneSettings.load(c).enabled
+
+    private fun plan(c: Context, entry: Entry) {
+        val e = entry.event
+        val now = System.currentTimeMillis()
+        val active = enabled(c, e)
+        val next = if (active) ReminderTime.next(e.date, e.day, e.time, e.minutes ?: minutes(c, false),
+            now, entry.fired) else null
+        // Saat sinkronisasi sudah berjalan, pengingat yang jatuh tempo bisa
+        // ditampilkan sekarang tanpa meminta wakeup kedua selama Doze.
+        if (next != null && next.trigger == now && entry.snooze == 0L) {
+            deliver(c, entry, next.start, now)
+            return
+        }
+        val armed = when {
+            next == null -> 0L
+            set(c, entry, next.trigger, false) -> next.start
+            else -> -1L
+        }
+        val later = if (active && entry.snooze > now - 60000 && set(c, entry, entry.snooze, true)) entry.snooze else 0
+        cache(c).edit().putString(e.key, gson.toJson(entry.copy(armed = armed, snooze = later))).apply()
+    }
+
+    @Synchronized fun checkPermissions(c: Context) {
+        val state = "${exact(c)}:${NotificationManagerCompat.from(c).areNotificationsEnabled()}"
+        if (!prefs(c).getBoolean("alarm_identity_v2", false) ||
+            cache(c).getString("permissions", null) != state) {
+            restore(c)
+            cache(c).edit().putString("permissions", state).apply()
         }
     }
+
+    @Synchronized fun restore(c: Context, weekly: Boolean? = null, defaultsOnly: Boolean = false) {
+        migrateAlarms(c)
+        if (owner(c) == null) return
+        cache(c).all.keys.filter { '/' in it }.forEach { key ->
+            read(c, key)?.let {
+                if (weekly != null && it.event.weekly != weekly) return@forEach
+                if (defaultsOnly && it.event.minutes != null) return@forEach
+                cancel(c, it, dismiss = !enabled(c, it.event))
+                plan(c, it)
+            }
+        }
+    }
+
+    @Synchronized fun valid(c: Context, intent: Intent): Boolean {
+        val key = intent.getStringExtra("key") ?: return false
+        val entry = read(c, key) ?: return false
+        return entry.version == intent.getStringExtra("version") && enabled(c, entry.event)
+    }
+
+    @Synchronized fun snooze(c: Context, intent: Intent, minutes: Int): Boolean {
+        if (!valid(c, intent)) return false
+        val key = intent.getStringExtra("key") ?: return false
+        val entry = read(c, key) ?: return false
+        val time = ReminderTime.snooze(System.currentTimeMillis(), minutes) ?: return false
+        if (!set(c, entry, time, true)) return false
+        cache(c).edit().putString(key, gson.toJson(entry.copy(snooze = time))).apply()
+        NotificationManagerCompat.from(c).cancel(key, 1)
+        return true
+    }
+
+    @Synchronized fun fire(c: Context, intent: Intent) {
+        if (!valid(c, intent)) return
+        val entry = read(c, intent.getStringExtra("key") ?: return) ?: return
+        val later = intent.getBooleanExtra("later", false)
+        val now = System.currentTimeMillis()
+        val start = if (later) entry.fired else entry.armed
+        if (later && entry.snooze !in 1..now) return
+        if (!later && (start <= entry.fired || start - (entry.event.minutes ?: minutes(c, false)) * 60000L > now)) return
+        if (later) {
+            // Simpan state sebelum show membatalkan notifikasi aktif.
+            cache(c).edit().putString(entry.event.key, gson.toJson(entry.copy(snooze = 0))).apply()
+            show(c, entry.copy(snooze = 0), start)
+        } else deliver(c, entry, start, now)
+    }
+
+    private fun deliver(c: Context, entry: Entry, start: Long, now: Long) {
+        val shown = now < start + 60000 && show(c, entry, start)
+        val next = entry.copy(fired = start, armed = 0)
+        if (shown || now >= start) plan(c, next)
+        else {
+            // Izin dapat diberikan sebelum waktu mulai. Coba lagi hanya saat pemulihan.
+            if (entry.event.weekly) {
+                plan(c, next)
+                val upcoming = read(c, entry.event.key) ?: return
+                cache(c).edit().putString(entry.event.key, gson.toJson(upcoming.copy(fired = entry.fired))).apply()
+            } else {
+                cache(c).edit().putString(entry.event.key, gson.toJson(entry.copy(armed = 0))).apply()
+            }
+        }
+    }
+
+    private fun channel(c: Context, id: String, sound: Uri?, vibrate: Boolean, weekly: Boolean) {
+        if (Build.VERSION.SDK_INT < 26) return
+        val manager = c.getSystemService(NotificationManager::class.java) ?: return
+        if (manager.getNotificationChannel(id) != null) return
+        val name = if (weekly) "Pengingat jadwal" else "Pengingat kegiatan"
+        val channel = NotificationChannel(id, name, NotificationManager.IMPORTANCE_DEFAULT)
+        channel.setSound(sound, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+        channel.enableVibration(vibrate)
+        manager.createNotificationChannel(channel)
+        val prefix = if (weekly) "planify_schedule_tone_" else "planify_activity_v2_"
+        manager.notificationChannels.filter { it.id.startsWith(prefix) && it.id != id }
+            .forEach { manager.deleteNotificationChannel(it.id) }
+    }
+
+    fun prepareActivityChannel(c: Context, settings: ActivityToneSettings.Settings) {
+        val s = ActivityToneSettings.effectiveForPlayback(c, settings)
+        channel(c, ActivityToneSettings.channelId(s),
+            if (s.customSelected) s.customUri else ActivityToneSettings.defaultAlarmUri(c), s.vibrate, false)
+    }
+
+    @Synchronized fun test(c: Context, weekly: Boolean): Boolean {
+        val e = Event(0, "Uji pengingat Planify", "", 0, null, if (weekly) null else "")
+        return enabled(c, e) && show(c, Entry(e), System.currentTimeMillis())
+    }
+
+    private fun show(c: Context, entry: Entry, start: Long): Boolean = runCatching {
+        val manager = NotificationManagerCompat.from(c)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return false
+        if (!manager.areNotificationsEnabled()) return false
+        val e = entry.event
+        val activity = if (e.weekly) null else ActivityToneSettings.effectiveForPlayback(c, ActivityToneSettings.load(c))
+        val tone = if (e.weekly) ScheduleToneSettings.selected(c) else null
+        val vibrate = activity?.vibrate ?: prefs(c).getBoolean("weekly_vibrate", true)
+        val id = if (activity != null) ActivityToneSettings.channelId(activity)
+            else ScheduleToneSettings.channelId(c, requireNotNull(tone)) + "_$vibrate"
+        val sound = tone?.uri ?: if (activity?.customSelected == true) activity.customUri else ActivityToneSettings.defaultAlarmUri(c)
+        channel(c, id, sound, vibrate, e.weekly)
+        if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(id)?.importance == 0) return false
+        val delta = start - System.currentTimeMillis()
+        val left = if (delta <= -60000L) -1L else (delta + 59999) / 60000
+        val timing = when {
+            left > 0 -> "$left menit lagi"
+            left == 0L -> "Mulai sekarang"
+            else -> "Sudah dimulai"
+        }
+        val body = if (e.id == 0L) "Pengingat ${if (e.weekly) "jadwal" else "kegiatan"} aktif."
+            else listOfNotNull("${e.date ?: e.day} · ${e.time}", timing, e.info).joinToString(" · ")
+        val builder = NotificationCompat.Builder(c, id).setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(e.title).setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setAutoCancel(true).setSound(sound).setWhen(start)
+        if (vibrate) builder.setVibrate(longArrayOf(0, 250, 120, 250))
+        fun action(name: String): PendingIntent {
+            val target = when {
+                name != "open" -> ReminderAction::class.java
+                e.weekly -> AktivitasJadwal::class.java
+                else -> AktivitasDetailKegiatan::class.java
+            }
+            val intent = Intent(c, target).setData(Uri.parse("planify://action/${entry.version}/$name"))
+                .putExtra("key", e.key).putExtra("version", entry.version).putExtra("action", name)
+                .putExtra("hari", e.day).putExtra("jadwal_id", e.id).putExtra("kegiatan_id", e.id)
+            return PendingIntent.getActivity(c, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+        }
+        if (e.id > 0) {
+            builder.setContentIntent(action("open"))
+            if (!e.weekly) builder.addAction(0, "Tandai Selesai", action("done"))
+            builder.addAction(0, "Ingatkan Lagi", action("later"))
+            builder.addAction(0, "Buka Detail", action("open"))
+        }
+        manager.notify(e.key, 1, builder.build())
+    }.isSuccess
 }

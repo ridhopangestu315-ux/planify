@@ -193,7 +193,7 @@
         app:layout_constraintStart_toStartOf="parent" />
 
     <!-- BOTTOM NAVIGATION (NAVIGASI BAWAH) -->
-    <LinearLayout
+    <LinearLayout android:baselineAligned="false"
         android:id="@+id/navigasiBawahJadwal"
         android:layout_width="0dp"
         android:layout_height="72dp"

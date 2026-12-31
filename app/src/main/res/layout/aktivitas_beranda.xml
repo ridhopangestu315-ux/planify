@@ -89,7 +89,7 @@
                 app:cardElevation="3dp"
                 app:cardUseCompatPadding="true">
 
-                <LinearLayout
+                <LinearLayout android:baselineAligned="false"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
@@ -267,7 +267,7 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:tint="#FFFFFF" />
 
-    <LinearLayout
+    <LinearLayout android:baselineAligned="false"
         android:id="@+id/navigasiBawah"
         android:layout_width="0dp"
         android:layout_height="72dp"

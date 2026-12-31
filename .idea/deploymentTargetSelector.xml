@@ -41,7 +41,7 @@
       </SelectionState>
       <SelectionState runConfigName="androidTest">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2026-12-26T05:51:39.595685900Z">
+        <DropdownSelection timestamp="2026-12-31T06:12:28.006656400Z">
           <Target type="DEFAULT_BOOT">
             <handle>
               <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\ridho\.android\avd\Pixel_10a.avd" />

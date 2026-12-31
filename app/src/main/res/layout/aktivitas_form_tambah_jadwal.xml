@@ -90,7 +90,7 @@
             android:textStyle="bold" />
 
         <!-- Baris 1 pilihan hari -->
-        <LinearLayout
+        <LinearLayout android:baselineAligned="false"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -113,10 +113,10 @@
                     android:layout_weight="1"
                     android:gravity="center"
                     android:singleLine="true"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="9sp"
-                    android:autoSizeMaxTextSize="12sp"
-                    android:autoSizeStepGranularity="1sp"
+                    app:autoSizeTextType="uniform"
+                    app:autoSizeMinTextSize="9sp"
+                    app:autoSizeMaxTextSize="12sp"
+                    app:autoSizeStepGranularity="1sp"
                     android:text="Setiap Hari"
                     android:textColor="#FFFFFF"
                     android:textStyle="bold" />
@@ -145,10 +145,10 @@
                     android:layout_weight="1"
                     android:gravity="center"
                     android:singleLine="true"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="9sp"
-                    android:autoSizeMaxTextSize="12sp"
-                    android:autoSizeStepGranularity="1sp"
+                    app:autoSizeTextType="uniform"
+                    app:autoSizeMinTextSize="9sp"
+                    app:autoSizeMaxTextSize="12sp"
+                    app:autoSizeStepGranularity="1sp"
                     android:text="Sen"
                     android:textColor="#172443"
                     android:textStyle="bold" />
@@ -177,10 +177,10 @@
                     android:layout_weight="1"
                     android:gravity="center"
                     android:singleLine="true"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="9sp"
-                    android:autoSizeMaxTextSize="12sp"
-                    android:autoSizeStepGranularity="1sp"
+                    app:autoSizeTextType="uniform"
+                    app:autoSizeMinTextSize="9sp"
+                    app:autoSizeMaxTextSize="12sp"
+                    app:autoSizeStepGranularity="1sp"
                     android:text="Sel"
                     android:textColor="#172443"
                     android:textStyle="bold" />
@@ -209,10 +209,10 @@
                     android:layout_weight="1"
                     android:gravity="center"
                     android:singleLine="true"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="9sp"
-                    android:autoSizeMaxTextSize="12sp"
-                    android:autoSizeStepGranularity="1sp"
+                    app:autoSizeTextType="uniform"
+                    app:autoSizeMinTextSize="9sp"
+                    app:autoSizeMaxTextSize="12sp"
+                    app:autoSizeStepGranularity="1sp"
                     android:text="Rab"
                     android:textColor="#172443"
                     android:textStyle="bold" />
@@ -227,7 +227,7 @@
         </LinearLayout>
 
         <!-- Baris 2 pilihan hari -->
-        <LinearLayout
+        <LinearLayout android:baselineAligned="false"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -250,10 +250,10 @@
                     android:layout_weight="1"
                     android:gravity="center"
                     android:singleLine="true"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="9sp"
-                    android:autoSizeMaxTextSize="12sp"
-                    android:autoSizeStepGranularity="1sp"
+                    app:autoSizeTextType="uniform"
+                    app:autoSizeMinTextSize="9sp"
+                    app:autoSizeMaxTextSize="12sp"
+                    app:autoSizeStepGranularity="1sp"
                     android:text="Kam"
                     android:textColor="#172443"
                     android:textStyle="bold" />
@@ -282,10 +282,10 @@
                     android:layout_weight="1"
                     android:gravity="center"
                     android:singleLine="true"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="9sp"
-                    android:autoSizeMaxTextSize="12sp"
-                    android:autoSizeStepGranularity="1sp"
+                    app:autoSizeTextType="uniform"
+                    app:autoSizeMinTextSize="9sp"
+                    app:autoSizeMaxTextSize="12sp"
+                    app:autoSizeStepGranularity="1sp"
                     android:text="Jum"
                     android:textColor="#172443"
                     android:textStyle="bold" />
@@ -314,10 +314,10 @@
                     android:layout_weight="1"
                     android:gravity="center"
                     android:singleLine="true"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="9sp"
-                    android:autoSizeMaxTextSize="12sp"
-                    android:autoSizeStepGranularity="1sp"
+                    app:autoSizeTextType="uniform"
+                    app:autoSizeMinTextSize="9sp"
+                    app:autoSizeMaxTextSize="12sp"
+                    app:autoSizeStepGranularity="1sp"
                     android:text="Sab"
                     android:textColor="#172443"
                     android:textStyle="bold" />
@@ -346,10 +346,10 @@
                     android:layout_weight="1"
                     android:gravity="center"
                     android:singleLine="true"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="9sp"
-                    android:autoSizeMaxTextSize="12sp"
-                    android:autoSizeStepGranularity="1sp"
+                    app:autoSizeTextType="uniform"
+                    app:autoSizeMinTextSize="9sp"
+                    app:autoSizeMaxTextSize="12sp"
+                    app:autoSizeStepGranularity="1sp"
                     android:text="Min"
                     android:textColor="#172443"
                     android:textStyle="bold" />
@@ -456,6 +456,26 @@
         <Space
             android:layout_width="match_parent"
             android:layout_height="32dp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switchIngatkanSaya"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="Ingatkan saya"
+            android:textAllCaps="false"
+            android:textColor="#172443"
+            android:backgroundTint="#E6EDFA" />
+
+        <Button
+            android:id="@+id/pilihMenit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text=""
+            android:textAllCaps="false"
+            android:textColor="#172443"
+            android:backgroundTint="#E6EDFA" />
 
         <!-- TOMBOL SIMPAN JADWAL -->
         <Button

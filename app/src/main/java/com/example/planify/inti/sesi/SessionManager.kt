@@ -1,6 +1,7 @@
-﻿package com.example.planify.inti.sesi
+package com.example.planify.inti.sesi
 
 import android.content.Context
+import com.example.planify.inti.notifikasi.ReminderScheduler
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -13,10 +14,19 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Menyimpan token terenkripsi dengan kunci AES-GCM yang disimpan Android Keystore. */
 class SessionManager(context: Context) {
+    val app = context.applicationContext
     private val preferences = context.applicationContext.getSharedPreferences(
         PREFERENCES_NAME,
         Context.MODE_PRIVATE
     )
+
+    init {
+        synchronized(ReminderScheduler) {
+            if (preferences.contains(TOKEN_KEY) && ReminderScheduler.owner(app) == null) {
+                ReminderScheduler.reset(app, true)
+            }
+        }
+    }
 
     @Synchronized
     fun saveToken(token: String) {
@@ -25,9 +35,12 @@ class SessionManager(context: Context) {
         val iv = cipher.iv
         val ciphertext = cipher.doFinal(token.toByteArray(StandardCharsets.UTF_8))
         val payload = byteArrayOf(iv.size.toByte()) + iv + ciphertext
-        preferences.edit()
-            .putString(TOKEN_KEY, Base64.encodeToString(payload, Base64.NO_WRAP))
-            .apply()
+        synchronized(ReminderScheduler) {
+            ReminderScheduler.reset(app, true)
+            preferences.edit()
+                .putString(TOKEN_KEY, Base64.encodeToString(payload, Base64.NO_WRAP))
+                .apply()
+        }
     }
 
     @Synchronized
@@ -50,7 +63,10 @@ class SessionManager(context: Context) {
 
     @Synchronized
     fun clearToken() {
-        preferences.edit().remove(TOKEN_KEY).apply()
+        synchronized(ReminderScheduler) {
+            preferences.edit().remove(TOKEN_KEY).apply()
+            ReminderScheduler.reset(app, false)
+        }
     }
 
     private fun clearAndReturnNull(): String? {

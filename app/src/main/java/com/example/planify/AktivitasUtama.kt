@@ -1,6 +1,7 @@
-﻿package com.example.planify
+package com.example.planify
 
 import android.content.Intent
+import com.example.planify.inti.notifikasi.ReminderScheduler
 import android.content.res.ColorStateList
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -50,6 +51,11 @@ class AktivitasUtama : AppCompatActivity() {
     private lateinit var authRepository: AuthRepository
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val localeIndonesia = Locale("id", "ID")
+    private val notificationPermission = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) activityScope.launch(Dispatchers.IO) { ReminderScheduler.checkPermissions(applicationContext) }
+    }
     private var dashboardLoadJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,6 +63,14 @@ class AktivitasUtama : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.aktivitas_beranda)
         repository = PlanifyRepository(SessionManager(this))
+        val prefs = ReminderScheduler.prefs(this)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && prefs.getBoolean("global", true) &&
+            !prefs.getBoolean("asked_notification", false) &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            prefs.edit().putBoolean("asked_notification", true).apply()
+            notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
         authRepository = AuthRepository(SessionManager(this))
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -81,6 +95,7 @@ class AktivitasUtama : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        activityScope.launch(Dispatchers.IO) { ReminderScheduler.checkPermissions(applicationContext) }
         if (::repository.isInitialized) muatRingkasan()
     }
 

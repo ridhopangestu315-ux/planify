@@ -45,7 +45,8 @@ object ActivityToneSettings {
         customSelected: Boolean,
         customUri: Uri?,
         customName: String?,
-        vibrate: Boolean
+        vibrate: Boolean,
+        clearCustomFile: Boolean = false
     ): Boolean {
         if (customSelected && customUri == null) return false
         val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -55,6 +56,9 @@ object ActivityToneSettings {
         if (customSelected) {
             editor.putString(KEY_URI, customUri.toString())
             editor.putString(KEY_NAME, customName)
+        } else if (clearCustomFile) {
+            editor.remove(KEY_URI)
+            editor.remove(KEY_NAME)
         }
         return editor.commit()
     }

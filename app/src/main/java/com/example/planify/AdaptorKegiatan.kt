@@ -1,4 +1,4 @@
-﻿package com.example.planify
+package com.example.planify
 
 import android.graphics.Paint
 import android.view.LayoutInflater
@@ -6,14 +6,21 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.graphics.toColorInt
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import com.example.planify.databinding.ItemKartuKegiatanBinding
 
 class AdaptorKegiatan(
-    private var daftarKegiatan: List<ModelKegiatan>,
+    daftarKegiatan: List<ModelKegiatan>,
     private val ketikaCheckboxDiubah: (ModelKegiatan, Boolean) -> Unit,
     private val ketikaItemDitekan: (ModelKegiatan) -> Unit = {},
     private val ketikaMenuDitekan: (ModelKegiatan, View) -> Unit = { _, _ -> }
-) : RecyclerView.Adapter<AdaptorKegiatan.ViewHolderKegiatan>() {
+) : ListAdapter<ModelKegiatan, AdaptorKegiatan.ViewHolderKegiatan>(object : DiffUtil.ItemCallback<ModelKegiatan>() {
+    override fun areItemsTheSame(oldItem: ModelKegiatan, newItem: ModelKegiatan) = oldItem.idKegiatan == newItem.idKegiatan
+    override fun areContentsTheSame(oldItem: ModelKegiatan, newItem: ModelKegiatan) = oldItem == newItem
+}) {
+    init { submitList(daftarKegiatan) }
+
     inner class ViewHolderKegiatan(val binding: ItemKartuKegiatanBinding) : RecyclerView.ViewHolder(binding.root)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolderKegiatan {
@@ -22,7 +29,7 @@ class AdaptorKegiatan(
     }
 
     override fun onBindViewHolder(holder: ViewHolderKegiatan, position: Int) {
-        val kegiatan = daftarKegiatan[position]
+        val kegiatan = getItem(position)
         val binding = holder.binding
         binding.teksNamaItemKegiatan.text = kegiatan.namaKegiatan
         binding.teksNamaItemKegiatan.paintFlags = if (kegiatan.sudahSelesai) {
@@ -89,11 +96,7 @@ class AdaptorKegiatan(
         binding.checkboxSelesai.isChecked = kegiatan.sudahSelesai
         binding.checkboxSelesai.setOnCheckedChangeListener { button, checked ->
             if (checked != kegiatan.sudahSelesai) {
-                button.setOnCheckedChangeListener(null)
                 button.isChecked = kegiatan.sudahSelesai
-                button.setOnCheckedChangeListener { _, newValue ->
-                    if (newValue != kegiatan.sudahSelesai) ketikaCheckboxDiubah(kegiatan, newValue)
-                }
                 ketikaCheckboxDiubah(kegiatan, checked)
             }
         }
@@ -101,10 +104,7 @@ class AdaptorKegiatan(
         binding.root.setOnClickListener { ketikaItemDitekan(kegiatan) }
     }
 
-    override fun getItemCount(): Int = daftarKegiatan.size
-
     fun perbaruiData(dataBaru: List<ModelKegiatan>) {
-        daftarKegiatan = dataBaru
-        notifyDataSetChanged()
+        submitList(dataBaru)
     }
 }

@@ -1,4 +1,4 @@
-﻿package com.example.planify.data.autentikasi
+package com.example.planify.data.autentikasi
 
 import com.example.planify.inti.jaringan.ApiService
 import com.example.planify.inti.jaringan.LoginRequest
@@ -70,7 +70,7 @@ class AuthRepository(private val sessionManager: SessionManager) {
             val token = authData?.token
             val user = authData?.user
             if (token.isNullOrBlank() || user == null) return RegisterResult.InvalidResponse
-            sessionManager.saveToken(token)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { sessionManager.saveToken(token) }
             RegisterResult.Success(user)
         } catch (_: IOException) {
             RegisterResult.NetworkFailure
@@ -93,7 +93,7 @@ class AuthRepository(private val sessionManager: SessionManager) {
                 return LoginResult.InvalidResponse
             }
 
-            sessionManager.saveToken(token)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { sessionManager.saveToken(token) }
             LoginResult.Success(user)
         } catch (_: IOException) {
             LoginResult.NetworkFailure
@@ -180,7 +180,9 @@ class AuthRepository(private val sessionManager: SessionManager) {
 
     suspend fun logout(): Boolean {
         val serverLogoutSucceeded = try { api.logout().isSuccessful } catch (_: Exception) { false }
-        sessionManager.clearToken()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
+            sessionManager.clearToken()
+        }
         return serverLogoutSucceeded
     }
 }

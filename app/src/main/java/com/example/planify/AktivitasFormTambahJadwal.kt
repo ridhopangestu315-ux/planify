@@ -1,4 +1,4 @@
-﻿package com.example.planify
+package com.example.planify
 
 import android.os.Bundle
 import android.view.View
@@ -32,11 +32,17 @@ class AktivitasFormTambahJadwal : AppCompatActivity() {
     private val hariDipilih = linkedSetOf<String>()
     private var jadwalId: Long? = null
 
+    private var jamSelesai: String? = null
+    private var menit = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         binding = AktivitasFormTambahJadwalBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        menit = com.example.planify.inti.notifikasi.ReminderScheduler.minutes(this, true)
+        binding.pilihMenit.bindMinutes(menit) { menit = it }
+        binding.switchIngatkanSaya.isChecked = true
         repository = PlanifyRepository(SessionManager(this))
         jadwalId = intent.getLongExtra("jadwal_id", -1L).takeIf { it > 0L }
         val hariAwal = intent.getStringExtra("hari") ?: "Senin"
@@ -125,6 +131,10 @@ class AktivitasFormTambahJadwal : AppCompatActivity() {
         activityScope.launch {
             try {
                 val item = repository.getJadwal(id)
+                jamSelesai = item.jamSelesai
+                menit = item.pengingatMenit
+                binding.pilihMenit.bindMinutes(menit) { menit = it }
+                binding.switchIngatkanSaya.isChecked = item.pengingatAktif != 0
                 binding.etNamaJadwal.setText(item.namaJadwal)
                 binding.etKeteranganJadwal.setText(item.keterangan.orEmpty())
                 hariDipilih.clear()
@@ -176,13 +186,13 @@ class AktivitasFormTambahJadwal : AppCompatActivity() {
         val hariLegacy = if (hariTerurut.size == daftarHariJadwal.size) "Setiap Hari" else hariTerurut.first()
         val request = JadwalRequest(
             namaJadwal = name,
-            keterangan = binding.etKeteranganJadwal.text.toString().trim().ifEmpty { null },
+            keterangan = binding.etKeteranganJadwal.text.toString().trim(),
             hari = hariLegacy,
             hariHari = hariTerurut,
             jamMulai = alarmTime,
-            jamSelesai = JsonNull.INSTANCE,
-            pengingatAktif = true,
-            pengingatMenit = 0
+            jamSelesai = jamSelesai?.let { com.google.gson.JsonPrimitive(it) } ?: JsonNull.INSTANCE,
+            pengingatAktif = binding.switchIngatkanSaya.isChecked,
+            pengingatMenit = menit
         )
         binding.tombolSimpanJadwal.isEnabled = false
         binding.tombolSimpanJadwal.text = "Menyimpan..."

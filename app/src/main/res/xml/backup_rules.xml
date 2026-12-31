@@ -10,4 +10,7 @@
    <include domain="sharedpref" path="."/>
    <exclude domain="sharedpref" path="device.xml"/>
 -->
+    <exclude domain="sharedpref" path="reminder_index.xml" />
+    <exclude domain="sharedpref" path="PlanifyReminderSchedule.xml" />
+    <exclude domain="sharedpref" path="planify_secure_session.xml" />
 </full-backup-content>

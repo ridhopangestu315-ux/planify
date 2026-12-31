@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -22,11 +24,15 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Planify">
 
+        <activity android:name=".inti.notifikasi.ReminderAction" android:exported="false"
+            android:theme="@style/Theme.AppCompat.Light.Dialog.Alert" />
         <receiver
             android:name=".inti.notifikasi.ReminderReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
@@ -143,8 +149,7 @@
 
         <activity
             android:name=".AktivitasDemoKameraLangsung"
-            android:exported="false"
-            android:screenOrientation="unspecified" />
+            android:exported="false" />
 
         <!-- Profile Activity -->
         <activity

@@ -6,14 +6,21 @@ import android.widget.TextView
 import android.widget.ImageButton
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import com.example.planify.inti.jaringan.JadwalDto
 import java.util.Locale
 
 class AdaptorJadwal(
-    private var items: List<JadwalDto>,
+    items: List<JadwalDto>,
     private val onClick: (JadwalDto) -> Unit,
     private val onLongClick: (JadwalDto) -> Unit
-) : RecyclerView.Adapter<AdaptorJadwal.JadwalViewHolder>() {
+) : ListAdapter<JadwalDto, AdaptorJadwal.JadwalViewHolder>(object : DiffUtil.ItemCallback<JadwalDto>() {
+    override fun areItemsTheSame(oldItem: JadwalDto, newItem: JadwalDto) = oldItem.id == newItem.id
+    override fun areContentsTheSame(oldItem: JadwalDto, newItem: JadwalDto) = oldItem == newItem
+}) {
+    init { submitList(items) }
+
     class JadwalViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val title: TextView = view.findViewById(R.id.teksNamaJadwalItem)
         val subtitle: TextView = view.findViewById(R.id.teksInfoJadwalItem)
@@ -29,7 +36,7 @@ class AdaptorJadwal(
     }
 
     override fun onBindViewHolder(holder: JadwalViewHolder, position: Int) {
-        val item = items[position]
+        val item = getItem(position)
         holder.title.text = item.namaJadwal
         val end = item.jamSelesai?.take(5)?.let { "– $it" }.orEmpty()
         holder.time.text = "${item.jamMulai.take(5)} $end"
@@ -43,10 +50,7 @@ class AdaptorJadwal(
         holder.delete.setOnClickListener { onLongClick(item) }
     }
 
-    override fun getItemCount(): Int = items.size
-
-    fun update(items: List<JadwalDto>) {
-        this.items = items
-        notifyDataSetChanged()
+    fun update(items: List<JadwalDto>, onReady: () -> Unit) {
+        submitList(items) { onReady() }
     }
 }

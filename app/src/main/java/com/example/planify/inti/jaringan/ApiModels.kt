@@ -1,4 +1,4 @@
-﻿package com.example.planify.inti.jaringan
+package com.example.planify.inti.jaringan
 
 import com.google.gson.annotations.SerializedName
 import com.google.gson.JsonElement
@@ -89,6 +89,7 @@ data class KegiatanDto(
     @SerializedName("kategori") val kategori: String? = null,
     @SerializedName("prioritas") val prioritas: String = "Sedang",
     @SerializedName("status") val status: String = "Pending",
+    @SerializedName("pengingat_menit") val pengingatMenit: Int? = null,
     @SerializedName("pengingat_aktif") val pengingatAktif: Int = 1,
     @SerializedName("jumlah_lampiran") val jumlahLampiran: Int = 0,
     @SerializedName("created_at") val createdAt: String? = null,
@@ -104,6 +105,7 @@ data class KegiatanRequest(
     @SerializedName("kategori") val kategori: String,
     @SerializedName("prioritas") val prioritas: String,
     @SerializedName("status") val status: String = "Pending",
+    @SerializedName("pengingat_menit") val pengingatMenit: Int? = null,
     @SerializedName("pengingat_aktif") val pengingatAktif: Boolean = true
 )
 

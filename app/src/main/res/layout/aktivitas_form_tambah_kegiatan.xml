@@ -119,7 +119,7 @@
         </LinearLayout>
 
         <!-- TANGGAL DEADLINE & WAKTU (BERDAMPINGAN) -->
-        <LinearLayout
+        <LinearLayout android:baselineAligned="false"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
@@ -458,6 +458,16 @@
         <Space
             android:layout_width="match_parent"
             android:layout_height="32dp" />
+
+        <Button
+            android:id="@+id/pilihMenit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text=""
+            android:textAllCaps="false"
+            android:textColor="#172443"
+            android:backgroundTint="#E6EDFA" />
 
         <!-- TOMBOL SIMPAN KEGIATAN -->
         <Button

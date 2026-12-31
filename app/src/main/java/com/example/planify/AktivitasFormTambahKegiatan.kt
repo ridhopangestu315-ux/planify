@@ -1,4 +1,4 @@
-﻿package com.example.planify
+package com.example.planify
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -97,11 +97,16 @@ class AktivitasFormTambahKegiatan : AppCompatActivity() {
         renderLampiran()
     }
 
+    private var menit = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         binding = AktivitasFormTambahKegiatanBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        menit = com.example.planify.inti.notifikasi.ReminderScheduler.minutes(this, false)
+        binding.pilihMenit.bindMinutes(menit) { menit = it }
+
         cameraCaptureFile = savedInstanceState?.getString(STATE_CAMERA_CAPTURE_FILE)
             ?.let(::File)
             ?.takeIf(File::exists)
@@ -229,9 +234,11 @@ class AktivitasFormTambahKegiatan : AppCompatActivity() {
         activityScope.launch {
             try {
                 val item = repository.getKegiatan(id)
+                menit = item.pengingatMenit ?: menit
+                binding.pilihMenit.bindMinutes(menit) { menit = it }
                 binding.etJudulKegiatan.setText(item.judul)
                 binding.etDeskripsiKegiatan.setText(item.deskripsi.orEmpty())
-                val date = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(item.tanggal)
+                val date = item.tanggal?.let { SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(it) }
                 if (date != null) {
                     binding.teksTanggalTerpilih.text = SimpleDateFormat("dd/MM/yyyy", Locale.ROOT).format(date)
                     binding.teksTanggalTerpilih.setTextColor(android.graphics.Color.parseColor("#172443"))
@@ -401,7 +408,12 @@ class AktivitasFormTambahKegiatan : AppCompatActivity() {
         }
         val isoDate = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(parsedDate)
         val displayedTime = binding.teksWaktuTerpilih.text.toString()
+        if (binding.switchIngatkanSaya.isChecked && !displayedTime.matches(Regex("[0-9]{2}:[0-9]{2}"))) {
+            Toast.makeText(this, "Pilih jam kegiatan untuk mengaktifkan pengingat.", Toast.LENGTH_LONG).show()
+            return
+        }
         val request = KegiatanRequest(
+            pengingatMenit = menit,
             judul = title,
             deskripsi = binding.etDeskripsiKegiatan.text.toString().trim(),
             tanggal = isoDate,

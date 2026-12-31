@@ -1,10 +1,7 @@
-﻿package com.example.planify
+package com.example.planify
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color
-import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.PopupMenu
@@ -19,7 +16,6 @@ import com.example.planify.data.ApiHttpFailure
 import com.example.planify.data.PlanifyRepository
 import com.example.planify.databinding.AktivitasKegiatanBinding
 import com.example.planify.inti.jaringan.KegiatanDto
-import com.example.planify.inti.notifikasi.ReminderScheduler
 import com.example.planify.inti.sesi.SessionManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -39,7 +35,6 @@ class AktivitasKegiatan : AppCompatActivity() {
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var daftarKegiatan = emptyList<ModelKegiatan>()
     private var filterAktif = "Semua"
-    private var sudahMemintaIzinNotifikasi = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -105,29 +100,6 @@ class AktivitasKegiatan : AppCompatActivity() {
         activityScope.launch {
             try {
                 val apiActivities = repository.getKegiatan()
-                val preferences = getSharedPreferences("PlanifyPrefs", MODE_PRIVATE)
-                val remindersEnabled = preferences.getBoolean("notif_kegiatan_aktif", true)
-                val minutesBefore = when (preferences.getString("notif_kegiatan_waktu", "10 menit sebelum")) {
-                    "5 menit sebelum" -> 5
-                    "30 menit sebelum" -> 30
-                    "1 jam sebelum" -> 60
-                    else -> 10
-                }
-                apiActivities.forEach { item ->
-                    if (remindersEnabled && item.pengingatAktif != 0 && item.status == "Pending") {
-                        ReminderScheduler.scheduleActivity(this@AktivitasKegiatan, item, minutesBefore)
-                    } else {
-                        ReminderScheduler.cancelActivity(this@AktivitasKegiatan, item.id)
-                    }
-                }
-                if (remindersEnabled && apiActivities.any { it.pengingatAktif != 0 && it.status == "Pending" } &&
-                    Build.VERSION.SDK_INT >= 33 &&
-                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
-                    !sudahMemintaIzinNotifikasi
-                ) {
-                    sudahMemintaIzinNotifikasi = true
-                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 702)
-                }
                 daftarKegiatan = apiActivities.map(::keModel)
                 terapkanFilter()
             } catch (e: CancellationException) {
@@ -232,7 +204,6 @@ class AktivitasKegiatan : AppCompatActivity() {
         activityScope.launch {
             try {
                 repository.updateKegiatanStatus(item.idKegiatan.toLong(), if (selesai) "Selesai" else "Pending")
-                if (selesai) ReminderScheduler.cancelActivity(this@AktivitasKegiatan, item.idKegiatan.toLong())
                 muatKegiatan()
             } catch (e: CancellationException) {
                 throw e
@@ -284,7 +255,6 @@ class AktivitasKegiatan : AppCompatActivity() {
         activityScope.launch {
             try {
                 repository.deleteKegiatan(item.idKegiatan.toLong())
-                ReminderScheduler.cancelActivity(this@AktivitasKegiatan, item.idKegiatan.toLong())
                 Toast.makeText(this@AktivitasKegiatan, "Kegiatan dihapus.", Toast.LENGTH_SHORT).show()
                 muatKegiatan()
             } catch (e: CancellationException) {

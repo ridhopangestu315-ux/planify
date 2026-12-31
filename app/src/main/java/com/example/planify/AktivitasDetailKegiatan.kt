@@ -18,7 +18,6 @@ import com.example.planify.data.ApiHttpFailure
 import com.example.planify.data.PlanifyRepository
 import com.example.planify.databinding.AktivitasDetailKegiatanBinding
 import com.example.planify.inti.jaringan.KegiatanLampiranDto
-import com.example.planify.inti.notifikasi.ReminderScheduler
 import com.example.planify.inti.sesi.SessionManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +38,8 @@ class AktivitasDetailKegiatan : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent.hasExtra("version") &&
+            !com.example.planify.inti.notifikasi.ReminderScheduler.valid(this, intent)) return finish()
         enableEdgeToEdge()
         binding = AktivitasDetailKegiatanBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -69,6 +70,24 @@ class AktivitasDetailKegiatan : AppCompatActivity() {
         activityScope.launch {
             try {
                 val item = repository.getKegiatan(kegiatanId)
+                binding.teksStatusDetailKegiatan.setOnClickListener {
+                    val status = if (item.status == "Pending") "Selesai" else "Pending"
+                    androidx.appcompat.app.AlertDialog.Builder(this@AktivitasDetailKegiatan)
+                        .setMessage("Ubah status menjadi $status?")
+                        .setNegativeButton("Batal", null)
+                        .setPositiveButton("Ubah") { _, _ ->
+                            activityScope.launch {
+                                try {
+                                    repository.updateKegiatanStatus(kegiatanId, status)
+                                    muatDetail()
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    Toast.makeText(this@AktivitasDetailKegiatan, "Status gagal diubah.", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }.show()
+                }
                 val attachments = repository.getLampiranKegiatan(kegiatanId)
                 binding.teksNamaDetailKegiatan.text = item.judul
                 binding.teksDeskripsiDetailKegiatan.text = item.deskripsi?.takeIf(String::isNotBlank) ?: "Tanpa deskripsi"
@@ -208,7 +227,6 @@ class AktivitasDetailKegiatan : AppCompatActivity() {
         activityScope.launch {
             try {
                 repository.deleteKegiatan(kegiatanId)
-                ReminderScheduler.cancelActivity(this@AktivitasDetailKegiatan, kegiatanId)
                 Toast.makeText(this@AktivitasDetailKegiatan, "Kegiatan dihapus.", Toast.LENGTH_SHORT).show()
                 finish()
             } catch (e: CancellationException) {

@@ -1,6 +1,5 @@
-﻿package com.example.planify
+package com.example.planify
 
-import android.content.Context
 import android.content.Intent
 import android.media.MediaPlayer
 import android.net.Uri
@@ -12,11 +11,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import com.example.planify.data.PlanifyRepository
 import com.example.planify.databinding.AktivitasNotifikasiKegiatanBinding
 import com.example.planify.inti.notifikasi.ActivityToneSettings
 import com.example.planify.inti.notifikasi.ReminderScheduler
-import com.example.planify.inti.sesi.SessionManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +36,8 @@ class AktivitasNotifikasiKegiatan : AppCompatActivity() {
     private var stagedPrivateCopy: File? = null
     private var player: MediaPlayer? = null
     private var playerPrepared = false
+    private var previewingCustom = false
+    private var clearSavedCustomOnSave = false
     private var isSaving = false
 
     private val mp3Picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -66,7 +65,9 @@ class AktivitasNotifikasiKegiatan : AppCompatActivity() {
         binding.tombolUploadMp3.setOnClickListener {
             if (binding.switchNotifikasi.isChecked) mp3Picker.launch(arrayOf("audio/mpeg"))
         }
-        binding.tombolPreviewMp3.setOnClickListener { togglePreview() }
+        binding.tombolTesSuaraDefault.setOnClickListener { togglePreview(custom = false) }
+        binding.tombolTesSuaraCustom.setOnClickListener { togglePreview(custom = true) }
+        binding.tombolHapusMp3.setOnClickListener { clearCustomSelection() }
         binding.switchNotifikasi.setOnCheckedChangeListener { _, _ -> updateEnabledState() }
         binding.tombolSimpanPengingat.setOnClickListener { saveSettings() }
     }
@@ -84,16 +85,13 @@ class AktivitasNotifikasiKegiatan : AppCompatActivity() {
             if (settings.customUri != null && ActivityToneSettings.isReadable(this, settings.customUri)) {
                 binding.teksNamaFileMp3.text = settings.customName ?: "File MP3 tersimpan"
                 binding.teksUkuranFileMp3.text = if (draftCustomSize > 0L) formatSize(draftCustomSize) else "File siap dipakai"
-                binding.tombolPreviewMp3.isEnabled = true
             } else {
                 binding.teksNamaFileMp3.text = "File tersimpan tidak dapat dibaca"
                 binding.teksUkuranFileMp3.text = "Pilih ulang file MP3"
-                binding.tombolPreviewMp3.isEnabled = false
             }
         } else {
             binding.teksNamaFileMp3.text = "Belum ada file dipilih"
             binding.teksUkuranFileMp3.text = ""
-            binding.tombolPreviewMp3.isEnabled = false
         }
         updateToneCards()
         updateEnabledState()
@@ -124,10 +122,16 @@ class AktivitasNotifikasiKegiatan : AppCompatActivity() {
         binding.cardCustomNotif.isEnabled = enabled
         binding.radioDefaultNotif.isEnabled = enabled
         binding.radioCustomNotif.isEnabled = enabled
-        binding.cardPilihFileMp3.isEnabled = enabled
+        binding.cardPilihFileMp3.isEnabled = enabled && customSelected
         binding.tombolUploadMp3.isEnabled = enabled && customSelected
-        binding.tombolPreviewMp3.isEnabled = enabled && customSelected && draftCustomUri != null
-        binding.switchGetar.isEnabled = enabled
+        binding.tombolHapusMp3.visibility = if (draftCustomUri != null) android.view.View.VISIBLE else android.view.View.GONE
+        binding.tombolHapusMp3.isEnabled = enabled && customSelected && draftCustomUri != null
+        binding.tombolTesSuaraDefault.isEnabled = enabled && !customSelected
+        binding.tombolTesSuaraCustom.isEnabled = enabled && customSelected &&
+            draftCustomUri?.let { ActivityToneSettings.isReadable(this, it) } == true
+        // Getar remains independent of the main notification toggle.
+        binding.switchGetar.isEnabled = true
+        if (!enabled || (previewingCustom != customSelected)) stopPreview()
         val alpha = if (enabled) 1f else 0.5f
         binding.cardDefaultNotif.alpha = alpha
         binding.cardCustomNotif.alpha = alpha
@@ -174,7 +178,6 @@ class AktivitasNotifikasiKegiatan : AppCompatActivity() {
                 customSelected = true
                 binding.teksNamaFileMp3.text = details.first
                 binding.teksUkuranFileMp3.text = if (details.second > 0L) formatSize(details.second) else "MP3 siap dipakai"
-                binding.tombolPreviewMp3.isEnabled = binding.switchNotifikasi.isChecked
                 updateToneCards()
                 updateEnabledState()
             } catch (error: Exception) {
@@ -206,42 +209,49 @@ class AktivitasNotifikasiKegiatan : AppCompatActivity() {
             if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else 0L
         } ?: 0L
 
-    private fun togglePreview() {
-        if (player?.isPlaying == true) {
+    private fun togglePreview(custom: Boolean) {
+        if (player != null) {
             stopPreview()
             return
         }
-        val uri = draftCustomUri ?: run {
-            Toast.makeText(this, "Pilih file MP3 terlebih dahulu.", Toast.LENGTH_SHORT).show()
+        if (!binding.switchNotifikasi.isChecked || custom != customSelected) return
+        val uri = if (custom) draftCustomUri else runCatching { ActivityToneSettings.defaultAlarmUri(this) }.getOrNull()
+        if (uri == null || (custom && !ActivityToneSettings.isReadable(this, uri))) {
+            Toast.makeText(this, if (custom) "Pilih file MP3 yang dapat dibaca terlebih dahulu." else "Nada alarm tidak tersedia.", Toast.LENGTH_LONG).show()
             return
         }
         try {
-            stopPreview()
             val nextPlayer = MediaPlayer()
             player = nextPlayer
+            previewingCustom = custom
             playerPrepared = false
             nextPlayer.setDataSource(this, uri)
             nextPlayer.setOnPreparedListener { ready ->
                 if (isFinishing || isDestroyed) {
                     ready.release()
+                    player = null
                     return@setOnPreparedListener
                 }
                 playerPrepared = true
                 ready.start()
-                binding.tombolPreviewMp3.setImageResource(android.R.drawable.ic_media_pause)
-                binding.tombolPreviewMp3.contentDescription = "Hentikan preview MP3"
+                updatePreviewButtons(playing = true, custom = custom)
             }
             nextPlayer.setOnCompletionListener { stopPreview() }
             nextPlayer.setOnErrorListener { _, _, _ ->
                 stopPreview()
-                Toast.makeText(this, "File MP3 tidak dapat diputar.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "File nada tidak dapat diputar.", Toast.LENGTH_LONG).show()
                 true
             }
             nextPlayer.prepareAsync()
         } catch (_: Exception) {
             stopPreview()
-            Toast.makeText(this, "File MP3 tidak dapat diputar.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "File nada tidak dapat diputar.", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun updatePreviewButtons(playing: Boolean, custom: Boolean) {
+        binding.tombolTesSuaraDefault.text = if (!custom && playing) "Stop" else "▶  Tes Suara"
+        binding.tombolTesSuaraCustom.text = if (custom && playing) "Stop" else "▶  Tes Suara"
     }
 
     private fun stopPreview() {
@@ -252,10 +262,23 @@ class AktivitasNotifikasiKegiatan : AppCompatActivity() {
         }
         player = null
         playerPrepared = false
-        if (::binding.isInitialized) {
-            binding.tombolPreviewMp3.setImageResource(R.drawable.ic_play_arrow)
-            binding.tombolPreviewMp3.contentDescription = "Putar preview MP3"
-        }
+        if (::binding.isInitialized) updatePreviewButtons(playing = false, custom = previewingCustom)
+    }
+
+    private fun clearCustomSelection() {
+        stopPreview()
+        stagedPrivateCopy?.delete()
+        stagedPrivateCopy = null
+        draftCustomUri = null
+        draftCustomName = null
+        draftCustomSize = 0L
+        newlyPersistedUri = null
+        customSelected = false
+        clearSavedCustomOnSave = true
+        binding.teksNamaFileMp3.text = "Belum ada file dipilih"
+        binding.teksUkuranFileMp3.text = ""
+        updateToneCards()
+        updateEnabledState()
     }
 
     private fun saveSettings() {
@@ -285,13 +308,15 @@ class AktivitasNotifikasiKegiatan : AppCompatActivity() {
             customSelected = customSelected,
             customUri = draftCustomUri,
             customName = draftCustomName,
-            vibrate = binding.switchGetar.isChecked
+            vibrate = binding.switchGetar.isChecked,
+            clearCustomFile = clearSavedCustomOnSave
         )
         if (!saved) {
             Toast.makeText(this, "Pengaturan tidak dapat disimpan. Coba lagi.", Toast.LENGTH_LONG).show()
             return
         }
         savedSettings = ActivityToneSettings.load(this)
+        clearSavedCustomOnSave = false
         ActivityToneSettings.cleanupReplacedCustom(this, oldSaved.customUri, savedSettings?.customUri)
         if (customSelected) {
             stagedPrivateCopy = null
@@ -305,15 +330,8 @@ class AktivitasNotifikasiKegiatan : AppCompatActivity() {
         binding.tombolSimpanPengingat.text = "Menyimpan…"
         activityScope.launch {
             try {
-                if (!enabled) {
-                    ReminderScheduler.cancelAllActivities(this@AktivitasNotifikasiKegiatan)
-                } else {
-                    val repository = PlanifyRepository(SessionManager(this@AktivitasNotifikasiKegiatan))
-                    val activities = repository.getKegiatan()
-                    val legacyMinutes = getSharedPreferences("PlanifyPrefs", Context.MODE_PRIVATE)
-                        .getString("notif_kegiatan_waktu", "10 menit sebelum")
-                        .toMinutesBefore()
-                    ReminderScheduler.syncActivityReminders(this@AktivitasNotifikasiKegiatan, activities, legacyMinutes)
+                if (oldSaved.enabled != enabled) {
+                    withContext(Dispatchers.IO) { ReminderScheduler.restore(applicationContext, weekly = false) }
                 }
                 Toast.makeText(this@AktivitasNotifikasiKegiatan, "Pengaturan berhasil disimpan.", Toast.LENGTH_SHORT).show()
                 finish()
@@ -322,7 +340,7 @@ class AktivitasNotifikasiKegiatan : AppCompatActivity() {
             } catch (_: Exception) {
                 Toast.makeText(
                     this@AktivitasNotifikasiKegiatan,
-                    "Pengaturan tersimpan, tetapi pengingat belum dapat diperbarui. Periksa koneksi lalu buka Kegiatan.",
+                    "Pengaturan tersimpan, tetapi pengingat belum dapat diperbarui. Coba simpan kembali.",
                     Toast.LENGTH_LONG
                 ).show()
                 isSaving = false
@@ -330,13 +348,6 @@ class AktivitasNotifikasiKegiatan : AppCompatActivity() {
                 binding.tombolSimpanPengingat.text = "Simpan Pengaturan"
             }
         }
-    }
-
-    private fun String?.toMinutesBefore(): Int = when (this) {
-        "5 menit sebelum" -> 5
-        "30 menit sebelum" -> 30
-        "1 jam sebelum" -> 60
-        else -> 10
     }
 
     private fun discardUncommittedDraft() {

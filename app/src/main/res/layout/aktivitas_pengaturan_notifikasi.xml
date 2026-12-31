@@ -189,5 +189,95 @@
             </RelativeLayout>
         </androidx.cardview.widget.CardView>
 
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/globalEnabled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="Semua pengingat"
+            android:textAllCaps="false"
+            android:textColor="#172443"
+            android:backgroundTint="#E6EDFA" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/weeklyEnabled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="Pengingat jadwal"
+            android:textAllCaps="false"
+            android:textColor="#172443"
+            android:backgroundTint="#E6EDFA" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/weeklyVibrate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="Getaran jadwal"
+            android:textAllCaps="false"
+            android:textColor="#172443"
+            android:backgroundTint="#E6EDFA" />
+
+        <Button
+            android:id="@+id/activityMinutes"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text=""
+            android:textAllCaps="false"
+            android:textColor="#172443"
+            android:backgroundTint="#E6EDFA" />
+
+        <Button
+            android:id="@+id/weeklyMinutes"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text=""
+            android:textAllCaps="false"
+            android:textColor="#172443"
+            android:backgroundTint="#E6EDFA" />
+
+        <Button
+            android:id="@+id/notificationPermission"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text=""
+            android:textAllCaps="false"
+            android:textColor="#172443"
+            android:backgroundTint="#E6EDFA" />
+
+        <Button
+            android:id="@+id/alarmPermission"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text=""
+            android:textAllCaps="false"
+            android:textColor="#172443"
+            android:backgroundTint="#E6EDFA" />
+
+        <Button
+            android:id="@+id/testActivity"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="Uji notifikasi kegiatan"
+            android:textAllCaps="false"
+            android:textColor="#172443"
+            android:backgroundTint="#E6EDFA" />
+
+        <Button
+            android:id="@+id/testWeekly"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="Uji notifikasi jadwal"
+            android:textAllCaps="false"
+            android:textColor="#172443"
+            android:backgroundTint="#E6EDFA" />
+
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

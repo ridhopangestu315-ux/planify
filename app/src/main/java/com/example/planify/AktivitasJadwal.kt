@@ -1,9 +1,6 @@
-﻿package com.example.planify
+package com.example.planify
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
@@ -16,7 +13,6 @@ import com.example.planify.data.ApiHttpFailure
 import com.example.planify.data.PlanifyRepository
 import com.example.planify.databinding.AktivitasJadwalBinding
 import com.example.planify.inti.jaringan.JadwalDto
-import com.example.planify.inti.notifikasi.ReminderScheduler
 import com.example.planify.inti.sesi.SessionManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -34,10 +30,11 @@ class AktivitasJadwal : AppCompatActivity() {
     private lateinit var adapter: AdaptorJadwal
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var hariTerpilih = SimpleDateFormat("EEEE", Locale("id", "ID")).format(Date())
-    private var sudahMemintaIzinNotifikasi = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent.hasExtra("version") &&
+            !com.example.planify.inti.notifikasi.ReminderScheduler.valid(this, intent)) return finish()
         enableEdgeToEdge()
         binding = AktivitasJadwalBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -61,7 +58,7 @@ class AktivitasJadwal : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        hariTerpilih = SimpleDateFormat("EEEE", Locale("id", "ID")).format(Date())
+        intent.getStringExtra("hari")?.let { hariTerpilih = it; intent.removeExtra("hari") }
         binding.teksJudulJadwalHarian.text = "Jadwal Hari $hariTerpilih"
         tandaiHariTerpilih()
         if (::repository.isInitialized && ::adapter.isInitialized) muatJadwal()
@@ -78,7 +75,7 @@ class AktivitasJadwal : AppCompatActivity() {
             hariTerpilih = day
             binding.teksJudulJadwalHarian.text = "Jadwal Hari $day"
             tandaiHariTerpilih()
-            muatJadwal()
+            tampilkanJadwal()
         } }
     }
 
@@ -97,25 +94,30 @@ class AktivitasJadwal : AppCompatActivity() {
         }
     }
 
+    private var semuaJadwal: List<JadwalDto> = emptyList()
+
+    private fun tampilkanJadwal() {
+        val rows = semuaJadwal.filter { hariTerpilih in it.hariAktif }
+        adapter.update(rows) {
+            val target = intent.getLongExtra("jadwal_id", -1)
+            if (target > 0) {
+                rows.indexOfFirst { it.id == target }.takeIf { it >= 0 }?.let {
+                    binding.recyclerViewJadwal.scrollToPosition(it)
+                }
+                intent.removeExtra("jadwal_id")
+            }
+        }
+        binding.badgeJumlahJadwal.text = "${rows.size} Jadwal"
+        binding.tataLetakKosongJadwal.visibility = if (rows.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
+        binding.recyclerViewJadwal.visibility = if (rows.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+    }
+
     private fun muatJadwal() {
         binding.tombolTambahJadwal.isEnabled = false
         activityScope.launch {
             try {
-                val semuaJadwal = repository.getJadwal()
-                semuaJadwal.forEach { ReminderScheduler.scheduleWeekly(this@AktivitasJadwal, it) }
-                if (Build.VERSION.SDK_INT >= 33 &&
-                    semuaJadwal.any { it.pengingatAktif != 0 } &&
-                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
-                    !sudahMemintaIzinNotifikasi
-                ) {
-                    sudahMemintaIzinNotifikasi = true
-                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 701)
-                }
-                val rows = semuaJadwal.filter { hariTerpilih in it.hariAktif }
-                adapter.update(rows)
-                binding.badgeJumlahJadwal.text = "${rows.size} Jadwal"
-                binding.tataLetakKosongJadwal.visibility = if (rows.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
-                binding.recyclerViewJadwal.visibility = if (rows.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+                semuaJadwal = repository.getJadwal()
+                tampilkanJadwal()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiHttpFailure) {
@@ -141,9 +143,9 @@ class AktivitasJadwal : AppCompatActivity() {
                 activityScope.launch {
                     try {
                         repository.deleteJadwal(item.id)
-                        ReminderScheduler.cancelWeekly(this@AktivitasJadwal, item.id)
                         Toast.makeText(this@AktivitasJadwal, "Jadwal dihapus.", Toast.LENGTH_SHORT).show()
-                        muatJadwal()
+                        semuaJadwal = semuaJadwal.filterNot { it.id == item.id }
+                        tampilkanJadwal()
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {

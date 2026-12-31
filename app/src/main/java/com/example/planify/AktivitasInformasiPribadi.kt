@@ -1,4 +1,4 @@
-﻿package com.example.planify
+package com.example.planify
 
 import android.os.Bundle
 import android.view.View
@@ -11,10 +11,8 @@ import com.example.planify.databinding.AktivitasInformasiPribadiBinding
 import com.example.planify.data.autentikasi.AuthRepository
 import com.example.planify.data.autentikasi.ProfileResult
 import com.example.planify.inti.sesi.SessionManager
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import androidx.activity.OnBackPressedCallback
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
 /**
@@ -22,16 +20,18 @@ import kotlinx.coroutines.launch
  */
 class AktivitasInformasiPribadi : AppCompatActivity() {
     private lateinit var binding: AktivitasInformasiPribadiBinding
-    private var statusTerbuka = false
+    private val dropdownBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = tutupStatusDropdown()
+    }
     private var statusPilihanAktif: String? = null
     private lateinit var authRepository: AuthRepository
-    private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         binding = AktivitasInformasiPribadiBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        onBackPressedDispatcher.addCallback(this, dropdownBack)
         authRepository = AuthRepository(SessionManager(this))
         muatProfil()
 
@@ -76,7 +76,7 @@ class AktivitasInformasiPribadi : AppCompatActivity() {
 
     private fun muatProfil() {
         binding.tombolSimpanPerubahan.isEnabled = false
-        activityScope.launch {
+        lifecycleScope.launch {
             when (val result = authRepository.getProfile()) {
                 is ProfileResult.Success -> {
                     binding.etNamaLengkap.setText(result.user.nama)
@@ -99,7 +99,7 @@ class AktivitasInformasiPribadi : AppCompatActivity() {
     private fun simpanProfil(nama: String) {
         binding.tombolSimpanPerubahan.isEnabled = false
         binding.tombolSimpanPerubahan.text = "Menyimpan..."
-        activityScope.launch {
+        lifecycleScope.launch {
             when (val result = authRepository.updateProfile(nama, statusPilihanAktif)) {
                 is ProfileResult.Success -> {
                     binding.etNamaLengkap.setText(result.user.nama)
@@ -121,8 +121,8 @@ class AktivitasInformasiPribadi : AppCompatActivity() {
     }
 
     private fun toggleStatusDropdown() {
-        statusTerbuka = !statusTerbuka
-        if (statusTerbuka) {
+        dropdownBack.isEnabled = !dropdownBack.isEnabled
+        if (dropdownBack.isEnabled) {
             binding.kartuDaftarStatus.visibility = View.VISIBLE
             binding.layoutDropdownStatus.setBackgroundResource(R.drawable.latar_kotak_input_aktif)
             binding.ikonPanahStatus.setImageResource(R.drawable.ic_chevron_up)
@@ -132,7 +132,7 @@ class AktivitasInformasiPribadi : AppCompatActivity() {
     }
 
     private fun tutupStatusDropdown() {
-        statusTerbuka = false
+        dropdownBack.isEnabled = false
         binding.kartuDaftarStatus.visibility = View.GONE
         binding.layoutDropdownStatus.setBackgroundResource(R.drawable.latar_kotak_input)
         binding.ikonPanahStatus.setImageResource(R.drawable.ic_chevron_down)
@@ -164,15 +164,6 @@ class AktivitasInformasiPribadi : AppCompatActivity() {
                 layout.setBackgroundResource(R.drawable.latar_opsi_normal)
                 centang.visibility = View.GONE
             }
-        }
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (statusTerbuka) {
-            tutupStatusDropdown()
-        } else {
-            super.onBackPressed()
         }
     }
 }

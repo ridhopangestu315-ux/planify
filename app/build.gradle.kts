@@ -1,4 +1,4 @@
-﻿import java.util.Properties
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -54,6 +54,10 @@ android {
 
     buildTypes {
         debug {
+            // Isolasi pengujian yang mengganti sesi dan indeks alarm dari instalasi harian.
+            if (providers.gradleProperty("planifyAudit").orNull == "true") {
+                applicationIdSuffix = ".audit"
+            }
             buildConfigField("String", "PLANIFY_API_BASE_URL", "\"$planifyDebugApiBaseUrl\"")
         }
         release {
@@ -88,7 +92,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     debugImplementation(libs.androidx.ui.tooling)
 
-    // Android dependencies
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.constraintlayout)
